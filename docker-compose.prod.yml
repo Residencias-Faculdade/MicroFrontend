@@ -1,3 +1,5 @@
+name: microfrontend-prod
+
 services:
   shell:
     image: ${SHELL_IMAGE:?SHELL_IMAGE is required}

@@ -49,5 +49,5 @@ deploy:
   script:
     - docker network inspect apicenter >/dev/null 2>&1 || docker network create apicenter
     - docker compose -f docker-compose.prod.yml pull
-    - docker compose -f docker-compose.prod.yml up -d --remove-orphans
+    - docker compose -f docker-compose.prod.yml up -d
     - docker compose -f docker-compose.prod.yml ps

@@ -1,3 +1,5 @@
+name: microfrontend-dev
+
 services:
   shell:
     build:
