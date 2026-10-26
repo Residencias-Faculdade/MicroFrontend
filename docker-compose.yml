@@ -1,49 +1,71 @@
-# DOCKER COMPOSE - Sobe shell + posts-crud + keycloak na mesma rede app-network
 services:
-  # SHELL: Vite build servido por Nginx na porta 3000 (ver Dockerfile)
   shell:
     build:
-      context: . # Dockerfile da raiz
+      context: .
       dockerfile: Dockerfile
     ports:
-      - "${SHELL_PORT:-3000}:80" # host:container, lê .env ou usa 3000
+      - "${SHELL_PORT:-3000}:80"
     networks:
       - app-network
     depends_on:
-      keycloak:
-        condition: service_started # espera keycloak iniciar (healthcheck)
+      - member-manager
+      - project-list
+      - keycloak
     restart: unless-stopped
 
-  # POSTS-CRUD: Micro frontend Angular (outro repo) na porta 4200
-  # Precisa expor main.js com CORS * e registrar customElements.define('posts-crud')
-  posts-crud:
+  member-manager:
     build:
-      context: ../Caio/aprendendo/primeiro-projeto # caminho local do outro projeto
+      context: ../crud-member-manager
       dockerfile: Dockerfile
     ports:
-      - "${POSTS_CRUD_PORT:-4200}:80"
+      - "${MEMBER_MANAGER_PORT:-4201}:80"
     networks:
       - app-network
-    depends_on:
-      keycloak:
-        condition: service_started
     restart: unless-stopped
 
+  project-list:
+    build:
+      context: ../crud-project-list
+      dockerfile: Dockerfile
+    ports:
+      - "${PROJECT_LIST_PORT:-4202}:80"
+    networks:
+      - app-network
+    restart: unless-stopped
 
-  # KEYCLOAK: IdP OIDC - realm atividadengx importado de ./keycloak/realm.json
+  json-server-members:
+    image: clue/json-server
+    volumes:
+      - ./db-members.json:/data/db.json:ro
+    ports:
+      - "${MEMBER_API_PORT:-3002}:80"
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  json-server-projects:
+    image: clue/json-server
+    volumes:
+      - ../crud-project-list/mfe-project-list/db.json:/data/db.json:ro
+    ports:
+      - "${PROJECT_API_PORT:-1080}:80"
+    networks:
+      - app-network
+    restart: unless-stopped
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.2
-    command: start-dev --import-realm # modo dev + importa realm no boot
+    command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_HTTP_ENABLED: "true"
-      KC_HOSTNAME_STRICT: "false" # permite localhost
+      KC_HOSTNAME_STRICT: "false"
     ports:
       - "${KEYCLOAK_PORT:-8080}:8080"
     volumes:
-      - keycloak-data:/opt/keycloak/data # persiste dados
-      - ./keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro # realm com client frontend + usuário Alec
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
     networks:
       - app-network
     healthcheck:
@@ -56,7 +78,7 @@ services:
 
 networks:
   app-network:
-    driver: bridge # rede isolada shell <-> posts-crud <-> keycloak
+    driver: bridge
 
 volumes:
-  keycloak-data: # volume nomeado para não perder realm/users ao dar down
+  keycloak-data:

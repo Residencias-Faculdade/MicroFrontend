@@ -1,0 +1,45 @@
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.2
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?KEYCLOAK_ADMIN is required}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+    ports:
+      - "${KEYCLOAK_PORT:-8080}:8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+    networks:
+      - apicenter
+    restart: unless-stopped
+
+  json-server-members:
+    image: clue/json-server
+    volumes:
+      - ./db-members.json:/data/db.json:ro
+    ports:
+      - "${MEMBER_API_PORT:-3002}:80"
+    networks:
+      - apicenter
+    restart: unless-stopped
+
+  json-server-projects:
+    image: clue/json-server
+    volumes:
+      - ../crud-project-list/mfe-project-list/db.json:/data/db.json:ro
+    ports:
+      - "${PROJECT_API_PORT:-1080}:80"
+    networks:
+      - apicenter
+    restart: unless-stopped
+
+networks:
+  apicenter:
+    name: apicenter
+    driver: bridge
+
+volumes:
+  keycloak-data:

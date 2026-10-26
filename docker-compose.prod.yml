@@ -1,0 +1,27 @@
+services:
+  shell:
+    image: ${SHELL_IMAGE:?SHELL_IMAGE is required}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    networks:
+      - apicenter
+    depends_on:
+      - member-manager
+      - project-list
+    restart: unless-stopped
+
+  member-manager:
+    image: ${MEMBER_IMAGE:?MEMBER_IMAGE is required}
+    networks:
+      - apicenter
+    restart: unless-stopped
+
+  project-list:
+    image: ${PROJECT_IMAGE:?PROJECT_IMAGE is required}
+    networks:
+      - apicenter
+    restart: unless-stopped
+
+networks:
+  apicenter:
+    external: true
