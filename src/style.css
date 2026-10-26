@@ -1,111 +1,262 @@
-/* SHELL STYLE - Layout da casca atividadengx */
-@import "./tokens.css"; /* importa variáveis --color-primary, --radius etc (src/tokens.css) */
+/* SHELL SEFAZ-SE - Sidebar + header estilo shadcn, conteúdo em tela cheia */
+@import "./tokens.css";
 * {
-  box-sizing: border-box; /* padding não aumenta largura */
+  box-sizing: border-box;
 }
 body {
   margin: 0;
-  font-family: var(--font); /* system-ui definido em tokens */
-  background: #f8fafc; /* cinza claro de fundo */
+  font-family: var(--font);
+  background: #f8fafc;
   color: var(--color-text);
 }
-/* Header branco sticky no topo com título e botão Sair */
-.shell-header {
+
+/* Header branco sticky (escondido na tela de loading) */
+.site-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 12px 20px;
+  gap: 12px;
+  height: 64px;
+  padding: 0 16px;
   background: #fff;
   border-bottom: 1px solid var(--color-border);
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 20;
 }
-.shell-header h1 {
+.header-title {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-/* Card de login não usado quando onLoad=login-required, mas estilizado */
-.login-wall {
-  display: grid;
-  place-items: center;
-  min-height: calc(100vh - 57px);
-  padding: 20px;
-  background: #f8fafc;
+.header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
-.login-card {
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  padding: 24px;
-  max-width: 420px;
-  width: 100%;
-  text-align: center;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
 }
-.login-card h2 {
-  margin: 0 0 8px;
+.icon-btn:hover {
+  background: #f1f5f9;
 }
-.login-card p {
-  margin: 0 0 16px;
-  color: var(--color-muted);
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  color: #475569;
+  overflow: hidden;
+  flex-shrink: 0;
 }
-/* Grid principal: sidebar 240px + conteúdo 1fr */
+.avatar-btn {
+  width: 32px;
+  height: 32px;
+  margin-left: 4px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.avatar-btn:hover {
+  border-color: var(--color-border);
+}
+
+/* Grid principal: sidebar 260px + conteúdo fluido */
 .shell-layout {
   display: grid;
-  grid-template-columns: 240px 1fr;
-  min-height: calc(100vh - 57px);
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: calc(100vh - 64px);
 }
-/* Sidebar branca com lista de micro frontends */
+/* Sidebar clara estilo shadcn */
 .sidebar {
-  background: #fff;
+  width: 260px;
+  background: #f8fafc;
   border-right: 1px solid var(--color-border);
-  padding: 16px;
+  padding: 16px 12px;
   position: sticky;
-  top: 57px;
+  top: 64px;
   align-self: start;
-  height: calc(100vh - 57px);
+  height: calc(100vh - 64px);
   overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: width 0.25s ease, padding 0.25s ease, border-width 0.25s ease;
 }
-.sidebar h3 {
-  margin: 0 0 12px;
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.shell-layout.sidebar-collapsed .sidebar {
+  width: 0;
+  min-width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  border-right-width: 0;
+  overflow: hidden;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 14px;
+  white-space: nowrap;
+}
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.brand-text strong {
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+}
+.brand-text small {
+  font-size: 0.72rem;
   color: var(--color-muted);
+}
+.nav-group {
+  margin: 0;
+  padding: 0 8px 6px;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+  font-weight: 600;
+  white-space: nowrap;
 }
 .sidebar-nav {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 .sidebar-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   text-align: left;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+  border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
   cursor: pointer;
   font-weight: 500;
+  font-size: 0.9rem;
+  color: var(--color-text);
+  white-space: nowrap;
 }
 .sidebar-btn:hover {
-  background: #f9fafb;
-  border-color: var(--color-border);
+  background: #eef2f7;
 }
 .sidebar-btn.active {
-  background: var(--color-primary);
+  background: #111827;
   color: #fff;
-  border-color: var(--color-primary);
+}
+.sidebar-btn.active .nav-icon {
+  color: #fff;
+}
+.nav-icon {
+  display: inline-flex;
+  color: var(--color-muted);
+  flex-shrink: 0;
 }
 .status {
-  margin-top: 16px;
-  font-size: 0.8rem;
+  margin-top: 12px;
+  padding: 0 8px;
+  font-size: 0.75rem;
   color: var(--color-muted);
+  white-space: nowrap;
 }
+.sidebar-footer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 8px 4px;
+  border-top: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+.sidebar-user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.sidebar-user strong {
+  font-size: 0.85rem;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.78rem;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+/* Conteúdo em tela cheia, fundo branco */
+.shell-main {
+  width: 100%;
+  min-width: 0;
+  padding: 28px 32px 48px;
+  background: #fff;
+  min-height: calc(100vh - 64px);
+}
+.microfrontends {
+  display: block;
+  min-width: 0;
+}
+.microfrontend-wrapper {
+  background: #fff;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+  min-width: 0;
+  min-height: calc(100vh - 64px);
+}
+.microfrontend-wrapper.hidden {
+  display: none;
+}
+.microfrontend-mount {
+  width: 100%;
+  min-width: 0;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 8px 8px 32px;
+  min-height: calc(100vh - 64px);
+  background: #fff;
+}
+.microfrontend-mount > * {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: #fff;
+}
+
+/* Loading / erro */
 .loading-screen {
   display: grid;
   place-items: center;
-  min-height: calc(100vh - 57px);
+  min-height: 100vh;
   color: var(--color-muted);
 }
 .error-box {
@@ -118,39 +269,15 @@ body {
   text-align: center;
   color: #991b1b;
 }
-.shell-main {
-  max-width: 1000px;
-  width: 100%;
-  padding: 20px;
-}
-.microfrontends {
-  display: grid;
-  gap: 20px;
-}
-.microfrontend-wrapper {
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-.microfrontend-wrapper.hidden {
-  display: none; /* só o selecionado fica visível */
-}
-.microfrontend-header {
-  padding: 10px 16px;
-  background: #f9fafb;
-  border-bottom: 1px solid var(--color-border);
-  font-weight: 600;
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.85rem;
-}
+
+/* Botões genéricos */
 .btn {
   padding: 6px 12px;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   border: 1px solid #d1d5db;
   background: #fff;
   cursor: pointer;
+  font-size: 0.85rem;
 }
 .btn-primary {
   background: var(--color-primary);
@@ -160,16 +287,118 @@ body {
 .btn-ghost {
   background: #f9fafb;
 }
+.btn-block {
+  width: 100%;
+  margin-top: 4px;
+}
 .muted {
   color: var(--color-muted);
   font-size: 0.85rem;
 }
-code {
-  background: #f3f4f6;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 0.85em;
+
+/* Modal de pesquisa da sidebar */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  z-index: 50;
 }
+.search-modal {
+  background: #fff;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 480px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-muted);
+}
+.search-box input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 0.95rem;
+  background: transparent;
+  color: var(--color-text);
+}
+.search-list {
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 8px;
+  display: grid;
+  gap: 4px;
+}
+.search-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.search-item:hover {
+  background: #f1f5f9;
+}
+.search-item small {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+.search-empty {
+  padding: 16px;
+  text-align: center;
+}
+
+/* Modal de perfil */
+.profile-modal {
+  position: relative;
+  background: #fff;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 320px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  padding: 28px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.profile-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+}
+.avatar-lg {
+  width: 56px;
+  height: 56px;
+}
+.profile-name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Mobile: sidebar vira topo */
 @media (max-width: 700px) {
   .shell-layout {
@@ -177,8 +406,20 @@ code {
   }
   .sidebar {
     position: static;
+    width: 100%;
     height: auto;
     border-right: none;
     border-bottom: 1px solid var(--color-border);
+  }
+  .shell-layout.sidebar-collapsed .sidebar {
+    width: 100%;
+    height: 0;
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+  .header-title {
+    font-size: 0.95rem;
   }
 }
