@@ -1,8 +1,12 @@
 [
-  { 
-    "_comment":"Projeto da equipe 2 (Member Manager) ",
-    "tag": "member-manager", 
-    "title": "Members CRUD", 
-    "url": "https://crud-member-manager.vercel.app/main.js" 
+  {
+    "tag": "member-manager",
+    "title": "Members CRUD",
+    "url": "/mfe/members/main.js"
+  },
+  {
+    "tag": "mfe-project-list",
+    "title": "Projects CRUD",
+    "url": "/mfe/projects/main.js"
   }
 ]
