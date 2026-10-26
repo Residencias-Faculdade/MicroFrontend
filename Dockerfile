@@ -1,18 +1,19 @@
-# STAGE 1: BUILD - Compila Vite (TS -> JS) dentro do container
 FROM node:22-alpine AS build
 WORKDIR /app
-# Copia manifests primeiro para cachear npm ci
-COPY package*.json ./
+COPY package.json package-lock.json ./
 RUN npm ci --legacy-peer-deps || npm install --legacy-peer-deps
-# Copia resto e builda (tsc + vite build -> dist/)
+
+ARG VITE_KEYCLOAK_URL=http://localhost:8080
+ARG VITE_KEYCLOAK_REALM=atividadengx
+ARG VITE_KEYCLOAK_CLIENT_ID=frontend
+ENV VITE_KEYCLOAK_URL=$VITE_KEYCLOAK_URL \
+    VITE_KEYCLOAK_REALM=$VITE_KEYCLOAK_REALM \
+    VITE_KEYCLOAK_CLIENT_ID=$VITE_KEYCLOAK_CLIENT_ID
+
 COPY . .
 RUN npm run build
 
-# STAGE 2: RUNTIME - Serve dist/ com Nginx
-FROM nginx:alpine AS runtime
-# config SPA + cache
+FROM nginx:1.29-alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-# estaticos da shell
-COPY --from=build /app/dist /usr/share/nginx/html/
+COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
