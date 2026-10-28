@@ -28,6 +28,7 @@
       "serviceAccountsEnabled": false,
       "authorizationServicesEnabled": false,
       "redirectUris": [
+        "http://localhost/*",
         "http://localhost:3000/*",
         "http://localhost:4200/*",
         "https://micro-frontend-rho.vercel.app/*",
