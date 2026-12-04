@@ -18,116 +18,243 @@ const ICON_INFO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const ICON_OK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>`;
 const ICON_WARN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`;
 
-const DOMINIOS = [
-  {
-    nome: 'Members',
-    tag: 'member-manager',
-    bff: '/api/members',
-    local: ':3002',
-    storage: 'db-members.json',
-  },
-  {
-    nome: 'Projects',
-    tag: 'mfe-project-list',
-    bff: '/api/projects',
-    local: ':1080',
-    storage: 'db.json',
-  },
-  {
-    nome: 'Tags',
-    tag: 'mfe-crud-tags',
-    bff: '/api/tags',
-    local: ':1083',
-    storage: 'db.json',
-  },
-  {
-    nome: 'Gateway',
-    tag: 'apicenter-gateway-list',
-    bff: '/api/gateway',
-    local: ':4000',
-    storage: 'estado do cluster',
-  },
-  {
-    nome: 'Posts',
-    tag: 'posts-crud',
-    bff: '/api/posts',
-    local: 'jsonplaceholder',
-    storage: 'estado local',
-  },
-];
 
 function callout(tipo: 'info' | 'ok' | 'warn', titulo: string, texto: string): string {
   const icone = tipo === 'ok' ? ICON_OK : tipo === 'warn' ? ICON_WARN : ICON_INFO;
   return `<div class="callout ${tipo}">${icone}<p><strong>${titulo}</strong>${texto}</p></div>`;
 }
 
-function diagrama(): string {
-  const dominios = DOMINIOS.map(
-    (item) => `
-      <div class="arch-domain">
-        <strong>${item.nome}</strong>
-        <code>${item.tag}</code>
-        <div class="arch-mini">
-          <span>Web Component</span>
-          <span>BFF ${item.bff} · ${item.local}</span>
-          <span>${item.storage}</span>
-        </div>
-      </div>`,
-  ).join('');
+function svgTopologia(): string {
+  const dominio = (fx: number, rotulo: string, tag: string, sub: string) => {
+    const cx = fx + 225;
+    return `
+      <g>
+        <rect x="${fx}" y="190" width="450" height="330" rx="14" class="dg-frame"/>
+        <text x="${fx + 18}" y="213" class="dg-frame-label">${rotulo}</text>
+        <rect x="${fx + 24}" y="228" width="402" height="60" rx="10" class="dg-node"/>
+        <text x="${fx + 42}" y="252" class="dg-title">Web Component</text>
+        <text x="${fx + 42}" y="271" class="dg-sub">${tag}</text>
+        <path d="M${cx} 288 V326" class="dg-edge" marker-end="url(#dg1-arrow)"/>
+        <text x="${cx + 10}" y="311" class="dg-label">GET /api do domínio</text>
+        <rect x="${fx + 24}" y="326" width="402" height="64" rx="10" class="dg-node accent"/>
+        <text x="${fx + 42}" y="351" class="dg-title">Mini-backend do domínio</text>
+        <text x="${fx + 42}" y="370" class="dg-sub">${sub}</text>
+        <path d="M${cx} 390 V434" class="dg-edge" marker-end="url(#dg1-arrow)"/>
+        <text x="${cx + 10}" y="415" class="dg-label">persiste DTO</text>
+        <ellipse cx="${cx}" cy="438" rx="76" ry="8" fill="#eaf1fb" stroke="#c6d9f6"/>
+        <path d="M${cx - 76} 438 V488 A76 8 0 0 0 ${cx + 76} 488 V438" fill="#fbfdff" stroke="#c6d9f6"/>
+        <ellipse cx="${cx}" cy="438" rx="76" ry="8" fill="none" stroke="#c6d9f6"/>
+        <text x="${cx}" y="468" text-anchor="middle" class="dg-title" font-size="11">Storage isolado</text>
+        <text x="${cx}" y="484" text-anchor="middle" class="dg-sub">${tag.includes('gateway') ? 'estado do cluster k3s' : 'json-server do squad'}</text>
+      </g>`;
+  };
 
   return `
-  <div class="arch">
-    <div class="arch-band">
-      <div class="arch-band-label">Plataforma central</div>
-      <div class="arch-row">
-        <div class="arch-node icon-node"><strong>Usuário</strong></div>
-        <div class="arch-link">→</div>
-        <div class="arch-node accent"><strong>Nginx</strong><span>arquivos estáticos · proxy /mfe e /api</span></div>
-        <div class="arch-link">→</div>
-        <div class="arch-node shell-node"><strong>App Shell</strong><span>menu global · rotas · sessão</span></div>
-        <div class="arch-link">⇄</div>
-        <div class="arch-node auth-node"><strong>Keycloak</strong><span>SSO · JWT · PKCE</span></div>
-      </div>
+  <figure class="diagram">
+    <figcaption>Topologia da plataforma · ADR 001</figcaption>
+    <svg viewBox="0 0 940 540" role="img" aria-label="Diagrama de topologia: usuário, Nginx, App Shell e Keycloak no centro, com domínios isolados contendo Web Component, mini-backend e storage próprio.">
+      <defs>
+        <marker id="dg1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#8ba6c6"/></marker>
+        <marker id="dg1-arrow-strong" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#1351b4"/></marker>
+        <marker id="dg1-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#8ba6c6"/></marker>
+      </defs>
+
+      <rect x="20" y="16" width="900" height="140" rx="16" class="dg-frame"/>
+      <text x="38" y="39" class="dg-frame-label">Plataforma central</text>
+
+      <rect x="44" y="56" width="116" height="52" rx="26" class="dg-node"/>
+      <text x="102" y="79" text-anchor="middle" class="dg-title">Usuário</text>
+      <text x="102" y="95" text-anchor="middle" class="dg-sub">sessão única</text>
+
+      <path d="M160 82 H208" class="dg-edge" marker-end="url(#dg1-arrow)"/>
+      <text x="184" y="73" text-anchor="middle" class="dg-label">HTTPS</text>
+
+      <rect x="210" y="52" width="200" height="60" rx="10" class="dg-node"/>
+      <text x="228" y="77" class="dg-title">Nginx</text>
+      <text x="228" y="95" class="dg-sub">estáticos · proxy /mfe · /api</text>
+
+      <path d="M410 82 H460" class="dg-edge" marker-end="url(#dg1-arrow)"/>
+      <text x="435" y="73" text-anchor="middle" class="dg-label">estático</text>
+
+      <rect x="462" y="52" width="200" height="60" rx="10" class="dg-node dark"/>
+      <text x="480" y="77" class="dg-title light">App Shell</text>
+      <text x="480" y="95" class="dg-sub light">menu · rotas · sessão</text>
+
+      <path d="M662 82 H712" class="dg-edge" marker-end="url(#dg1-arrow)" marker-start="url(#dg1-arrow-start)"/>
+      <text x="687" y="73" text-anchor="middle" class="dg-label">SSO</text>
+
+      <rect x="714" y="52" width="190" height="60" rx="10" class="dg-node accent"/>
+      <text x="732" y="77" class="dg-title">Keycloak</text>
+      <text x="732" y="95" class="dg-sub">OIDC · PKCE S256</text>
+
+      <path d="M562 112 V172 H245 V226" class="dg-edge strong" marker-end="url(#dg1-arrow-strong)"/>
+      <text x="392" y="165" text-anchor="middle" class="dg-label accent">injeta tag + contexto</text>
+      <path d="M562 112 V164 H760 V226" class="dg-edge strong" marker-end="url(#dg1-arrow-strong)"/>
+      <text x="682" y="157" text-anchor="middle" class="dg-label accent">injeta tag + contexto</text>
+
+      ${dominio(20, 'Domínio isolado · squad gateway', 'apicenter-gateway-list', 'DTO enxuto · cache de 3 s')}
+      ${dominio(470, 'Domínio isolado · squad web component', 'mfe-project-list', 'DTO próprio do domínio')}
+
+      <text x="470" y="535" text-anchor="middle" class="dg-sub">Cada domínio tem deploy, pipeline e storage próprios — sem escrita cruzada e sem transação distribuída.</text>
+    </svg>
+    <div class="diagram-legend">
+      <span><i></i> entrega estática / chamada HTTP</span>
+      <span><i class="dashed"></i> fronteira de domínio</span>
+      <span><i class="fill"></i> componente com storage isolado</span>
     </div>
-    <div class="arch-step">injeta a tag do Custom Element e o contexto de sessão no DOM</div>
-    <div class="arch-band">
-      <div class="arch-band-label">Domínios isolados · cada squad é dono do seu vertical</div>
-      <div class="arch-domains">${dominios}</div>
+  </figure>`;
+}
+
+function svgIngestao(): string {
+  return `
+  <figure class="diagram">
+    <figcaption>Fluxo de ingestão e consulta · ADR 002</figcaption>
+    <svg viewBox="0 0 940 560" role="img" aria-label="Diagrama de sequência: o cluster envia POST para o backend do gateway, que persiste o DTO; o usuário abre o painel, o Web Component consulta GET /api/gateway/hosts e renderiza a saúde.">
+      <defs>
+        <marker id="dg2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#8ba6c6"/></marker>
+        <marker id="dg2-arrow-strong" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#1351b4"/></marker>
+      </defs>
+
+      <rect x="45" y="14" width="150" height="46" rx="10" class="dg-seq"/>
+      <text x="120" y="34" text-anchor="middle" class="dg-title">Cluster K8s</text>
+      <text x="120" y="49" text-anchor="middle" class="dg-sub">watch de recursos</text>
+
+      <rect x="255" y="14" width="190" height="46" rx="10" class="dg-seq active"/>
+      <text x="350" y="34" text-anchor="middle" class="dg-title">Backend do Gateway</text>
+      <text x="350" y="49" text-anchor="middle" class="dg-sub">squad gateway · BFF</text>
+
+      <rect x="515" y="14" width="190" height="46" rx="10" class="dg-seq"/>
+      <text x="610" y="34" text-anchor="middle" class="dg-title">Web Component</text>
+      <text x="610" y="49" text-anchor="middle" class="dg-sub">painel de gateways</text>
+
+      <rect x="745" y="14" width="170" height="46" rx="10" class="dg-seq"/>
+      <text x="830" y="34" text-anchor="middle" class="dg-title">Usuário</text>
+      <text x="830" y="49" text-anchor="middle" class="dg-sub">API Center</text>
+
+      <line x1="120" y1="60" x2="120" y2="540" class="dg-lifeline"/>
+      <line x1="350" y1="60" x2="350" y2="540" class="dg-lifeline"/>
+      <line x1="610" y1="60" x2="610" y2="540" class="dg-lifeline"/>
+      <line x1="830" y1="60" x2="830" y2="540" class="dg-lifeline"/>
+
+      <rect x="40" y="88" width="860" height="140" rx="14" class="dg-frame"/>
+      <text x="58" y="110" class="dg-frame-label">Ingestão assíncrona · push do cluster</text>
+
+      <path d="M120 150 H332" class="dg-edge" marker-end="url(#dg2-arrow)"/>
+      <text x="226" y="142" text-anchor="middle" class="dg-label">1 · POST /api/gateway/ingest</text>
+
+      <rect x="342" y="142" width="14" height="72" rx="4" class="dg-activation"/>
+      <rect x="366" y="158" width="300" height="46" rx="9" class="dg-node accent"/>
+      <text x="380" y="177" class="dg-title" font-size="10.5">Atualiza a persistência local</text>
+      <text x="380" y="192" class="dg-sub">DTO enxuto · 4 atributos</text>
+
+      <rect x="40" y="250" width="860" height="280" rx="14" class="dg-frame"/>
+      <text x="58" y="272" class="dg-frame-label">Consulta síncrona do painel</text>
+
+      <path d="M830 312 H626" class="dg-edge" marker-end="url(#dg2-arrow)"/>
+      <text x="728" y="304" text-anchor="middle" class="dg-label">2 · abre a aba de monitoramento</text>
+
+      <rect x="602" y="304" width="16" height="160" rx="4" class="dg-activation"/>
+      <rect x="342" y="344" width="16" height="92" rx="4" class="dg-activation"/>
+
+      <path d="M602 352 H366" class="dg-edge" marker-end="url(#dg2-arrow)"/>
+      <text x="484" y="344" text-anchor="middle" class="dg-label">3 · GET /api/gateway/hosts</text>
+
+      <path d="M366 400 H602" class="dg-edge dashed" marker-end="url(#dg2-arrow)"/>
+      <text x="484" y="392" text-anchor="middle" class="dg-label">4 · JSON · nome, host, endpoints, status</text>
+
+      <path d="M618 452 H830" class="dg-edge dashed" marker-end="url(#dg2-arrow)"/>
+      <text x="724" y="444" text-anchor="middle" class="dg-label">5 · renderiza a saúde na UI</text>
+    </svg>
+    <div class="diagram-legend">
+      <span><i></i> mensagem síncrona (HTTP)</span>
+      <span><i class="dashed"></i> resposta / atualização de tela</span>
+      <span><i class="fill"></i> período de ativação do participante</span>
     </div>
-    <div class="arch-legend">
-      <span><i class="line"></i>runtime / DOM</span>
-      <span><i class="line dashed"></i>rede / bundle estático servido pelo Nginx</span>
-      <span>sem acesso cruzado entre storages</span>
+  </figure>`;
+}
+
+function svgPipeline(): string {
+  return `
+  <figure class="diagram">
+    <figcaption>Do sandbox ao bundle puro · ADR 003</figcaption>
+    <svg viewBox="0 0 940 300" role="img" aria-label="Diagrama de fluxo: ambiente local com index.html e Custom Element, esteira de build que descarta a sandbox, e produção com App Shell e Custom Element.">
+      <defs>
+        <marker id="dg3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#8ba6c6"/></marker>
+        <marker id="dg3-arrow-strong" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#1351b4"/></marker>
+      </defs>
+
+      <rect x="20" y="20" width="280" height="240" rx="14" class="dg-frame"/>
+      <text x="38" y="43" class="dg-frame-label">Ambiente local do squad</text>
+      <rect x="42" y="66" width="236" height="58" rx="10" class="dg-node"/>
+      <text x="58" y="90" class="dg-title">index.html local</text>
+      <text x="58" y="107" class="dg-sub">mock de login e menu</text>
+      <path d="M160 124 V164" class="dg-edge" marker-end="url(#dg3-arrow)"/>
+      <text x="170" y="150" class="dg-label">sandbox</text>
+      <rect x="42" y="164" width="236" height="58" rx="10" class="dg-node accent"/>
+      <text x="58" y="188" class="dg-title">Custom Element</text>
+      <text x="58" y="205" class="dg-sub">roda fora do portal</text>
+
+      <rect x="340" y="20" width="250" height="240" rx="14" class="dg-frame"/>
+      <text x="358" y="43" class="dg-frame-label">Esteira CI/CD</text>
+      <rect x="362" y="110" width="206" height="64" rx="10" class="dg-node dark"/>
+      <text x="380" y="136" class="dg-title light">Build</text>
+      <text x="380" y="154" class="dg-sub light">descarta a sandbox</text>
+
+      <rect x="630" y="20" width="290" height="240" rx="14" class="dg-frame"/>
+      <text x="648" y="43" class="dg-frame-label">Servidor estático produtivo</text>
+      <rect x="652" y="56" width="246" height="54" rx="10" class="dg-node"/>
+      <text x="668" y="79" class="dg-title">App Shell real</text>
+      <text x="668" y="96" class="dg-sub">login e menu oficiais</text>
+      <path d="M775 110 V136" class="dg-edge" marker-end="url(#dg3-arrow)"/>
+      <text x="785" y="128" class="dg-label">injeta tag</text>
+      <rect x="652" y="136" width="246" height="58" rx="10" class="dg-node accent"/>
+      <text x="668" y="160" class="dg-title">Custom Element</text>
+      <text x="668" y="177" class="dg-sub">bundle puro em produção</text>
+
+      <path d="M300 150 H338" class="dg-edge strong" marker-end="url(#dg3-arrow-strong)"/>
+      <text x="319" y="141" text-anchor="middle" class="dg-label accent">commit</text>
+      <path d="M590 150 H628" class="dg-edge strong" marker-end="url(#dg3-arrow-strong)"/>
+      <text x="609" y="141" text-anchor="middle" class="dg-label accent">publica</text>
+    </svg>
+    <div class="diagram-legend">
+      <span><i></i> artefato publicado</span>
+      <span><i class="fill"></i> sandbox descartado no build</span>
+      <span>o mesmo componente, dois ambientes</span>
     </div>
-  </div>`;
+  </figure>`;
 }
 
 const HERO = `
   <div class="docs-hero">
-    <p class="docs-eyebrow">Documentação técnica · v1.0</p>
-    <h1>API Center: uma plataforma que cresce por adição, não por acoplamento.</h1>
+    <p class="docs-eyebrow">Documentação técnica · v1.0 · SEFAZ-SE</p>
+    <h1>Arquitetura do API Center.</h1>
     <p class="docs-lead">
-      Application Shell centralizado, Web Components padronizados e backends de domínio isolados.
-      A arquitetura sustenta seis novos squads por semestre, salas separadas de Frontend, Backend e
-      Fullstack e implantação independente por módulo — sem transações distribuídas e sem monolito
-      compartilhado.
+      Uma plataforma que cresce por adição, não por acoplamento: App Shell centralizado,
+      Web Components padronizados e backends de domínio isolados. O desenho sustenta seis novos
+      squads por semestre, salas separadas de Frontend, Backend e Fullstack e implantação
+      independente por módulo — sem transações distribuídas e sem monolito compartilhado.
     </p>
     <div class="docs-badges">
       <span class="docs-pill accent"><span class="dot"></span>ADR 001–003 aceitos</span>
       <span class="docs-pill">5 módulos em operação</span>
       <span class="docs-pill">Contract-First · OpenAPI</span>
-      <span class="docs-pill">6 squads / semestre</span>
+      <span class="docs-pill">Kubernetes local</span>
     </div>
     <div class="docs-actions">
       <button type="button" class="doc-btn primary" data-doc-action="slides">
         Iniciar apresentação
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
       </button>
-      <button type="button" class="doc-btn" data-doc-action="goto" data-target="topologia">
-        Ver arquitetura
-      </button>
+      <button type="button" class="doc-btn" data-doc-action="goto" data-target="topologia">Ver topologia</button>
+      <button type="button" class="doc-btn" data-doc-action="goto" data-target="adr-001">Ler ADR 001</button>
+    </div>
+    <div class="dx-hero-stats">
+      <div><strong>5</strong><span>módulos com deploy próprio</span></div>
+      <div><strong>3</strong><span>decisões arquiteturais registradas</span></div>
+      <div><strong>13</strong><span>slides prontos para apresentar</span></div>
     </div>
   </div>`;
+
 
 export const DOC_SECTIONS: DocSection[] = [
   {
@@ -230,7 +357,7 @@ export const DOC_SECTIONS: DocSection[] = [
         <strong>Custom Element</strong> que o shell instancia no DOM, e cada domínio possui seu próprio
         backend de leitura e escrita.
       </p>
-      ${diagrama()}
+      ${svgTopologia()}
       <h3>As quatro fronteiras</h3>
       <ul class="rule-list">
         <li><strong>Identidade:</strong> só o App Shell conversa com o provedor de identidade. O módulo recebe contexto e token prontos.</li>
@@ -508,6 +635,7 @@ export const DOC_SECTIONS: DocSection[] = [
         </table>
       </div>
       <h3>Fluxo aprovado</h3>
+      ${svgIngestao()}
       <div class="timeline">
         <div class="timeline-item"><span class="timeline-num">1</span><div><strong>Kubernetes observa</strong><p>Um agente nativo acompanha os recursos do cluster e detecta mudança real de estado.</p></div></div>
         <div class="timeline-item"><span class="timeline-num">2</span><div><strong>Push para o BFF</strong><p><code>POST /api/gateway/ingest</code> leva o DTO atualizado ao backend do domínio.</p></div></div>
@@ -548,6 +676,7 @@ export const DOC_SECTIONS: DocSection[] = [
         Usar Custom Elements da W3C e um ambiente de sandbox local descartado no build. O artefato de
         produção contém exclusivamente o Custom Element.
       </div>
+      ${svgPipeline()}
       <div class="doc-grid cols-2">
         <div class="doc-card">
           <h3>Desenvolvimento</h3>
@@ -879,7 +1008,7 @@ export const SLIDES: Slide[] = [
     kicker: 'ADR 001',
     title: 'A plataforma é uma casca. Os domínios são verticais.',
     lead: 'Identidade e navegação no centro; responsabilidade, dados e implantação nas pontas.',
-    html: diagrama(),
+    html: svgTopologia(),
   },
   {
     kicker: 'Fluxo de execução',

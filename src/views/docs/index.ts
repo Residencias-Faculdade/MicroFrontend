@@ -16,6 +16,7 @@ const ICON_RIGHT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICON_EXPAND = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>`;
 const ICON_CLOSE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 const ICON_SEARCH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
+const ICON_CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
 
 function groupsOf(): Array<{ group: string; items: typeof DOC_SECTIONS }> {
   const order: string[] = [];
@@ -34,12 +35,12 @@ export function createDocsView(root: HTMLElement): DocsHandle {
   const nav = groupsOf()
     .map(
       ({ group, items }) => `
-        <div class="docs-nav-block" data-nav-group>
-          <p class="docs-nav-group">${group}</p>
+        <div class="dx-nav-block" data-nav-group>
+          <p class="dx-nav-group">${group}</p>
           ${items
             .map(
               (section) =>
-                `<button type="button" class="docs-nav-link" data-target="${section.id}">${section.title}</button>`,
+                `<button type="button" class="dx-nav-link" data-target="${section.id}">${section.title}</button>`,
             )
             .join('')}
         </div>`,
@@ -47,8 +48,9 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     .join('');
 
   const sections = DOC_SECTIONS.map(
-    (section) => `
-      <section class="doc-section" id="${section.id}" data-section>
+    (section, index) => `
+      <section class="doc-section" id="${section.id}" data-section data-index="${index}">
+        <p class="dx-sec-kicker">${section.group}</p>
         <h2>${section.title}</h2>
         ${section.lead ? `<p class="doc-section-lead">${section.lead}</p>` : ''}
         ${section.html}
@@ -76,40 +78,75 @@ export function createDocsView(root: HTMLElement): DocsHandle {
   ).join('');
 
   root.innerHTML = `
-    <div class="docs-toolbar">
-      <div class="docs-tabs" role="tablist" aria-label="Modo de visualização">
-        <button type="button" class="docs-mode" role="tab" data-mode="doc" aria-selected="true">
-          ${ICON_BOOK} Documentação
-        </button>
-        <button type="button" class="docs-mode" role="tab" data-mode="slides" aria-selected="false">
-          ${ICON_PLAY} Apresentação
-        </button>
+    <div class="dx-bar">
+      <div class="dx-brand">
+        <span class="dx-logo">AC</span>
+        <span class="dx-brand-text">
+          <strong>API Center</strong>
+          <small>Documentação técnica · SEFAZ-SE</small>
+        </span>
       </div>
-      <div class="docs-toolbar-meta">
-        <span class="docs-pill accent">ADR 001–003</span>
-        <span class="docs-pill">Arquitetura v1.0</span>
-        <span class="docs-pill"><span class="dot"></span>Documento vivo</span>
+      <label class="dx-search">
+        ${ICON_SEARCH}
+        <input type="search" placeholder="Buscar na documentação" aria-label="Buscar na documentação" data-doc-filter />
+        <span class="dx-kbd">Ctrl K</span>
+      </label>
+      <div class="dx-actions">
+        <div class="dx-seg" role="tablist" aria-label="Modo de visualização">
+          <button type="button" class="docs-mode" role="tab" data-mode="doc" aria-selected="true">
+            ${ICON_BOOK}<span>Documentação</span>
+          </button>
+          <button type="button" class="docs-mode" role="tab" data-mode="slides" aria-selected="false">
+            ${ICON_PLAY}<span>Apresentação</span>
+          </button>
+        </div>
+        <span class="dx-version"><span class="dot"></span>v1.0</span>
       </div>
     </div>
 
-    <div class="docs-layout">
-      <aside class="docs-nav" aria-label="Navegação da documentação">
-        <div class="docs-search">
-          ${ICON_SEARCH}
-          <input type="search" placeholder="Filtrar seções" aria-label="Filtrar seções" data-doc-filter />
+    <div class="dx-body">
+      <aside class="dx-side" aria-label="Navegação da documentação">
+        <nav class="dx-nav-card">${nav}</nav>
+        <p class="dx-nav-empty" data-nav-empty>Nenhuma seção encontrada.</p>
+        <div class="dx-cta">
+          <span class="dx-cta-icon">${ICON_PLAY}</span>
+          <strong>Apresentação de arquitetura</strong>
+          <p>${SLIDES.length} slides, diagramas e decisões para levar à bancada.</p>
+          <button type="button" data-doc-action="slides">Iniciar ${ICON_RIGHT}</button>
         </div>
-        ${nav}
-        <p class="docs-nav-empty" data-nav-empty>Nenhuma seção encontrada.</p>
       </aside>
 
-      <main class="docs-article">
+      <main class="dx-main">
         ${HERO_HTML}
-        <div data-sections>${sections}</div>
+        <div class="dx-sections" data-sections>${sections}</div>
+        <div class="dx-pager">
+          <button type="button" class="prev" data-pager="prev">
+            <small>${ICON_LEFT} Anterior</small>
+            <strong data-pager-label="prev">—</strong>
+          </button>
+          <button type="button" class="next" data-pager="next">
+            <small>Próximo ${ICON_RIGHT}</small>
+            <strong data-pager-label="next">—</strong>
+          </button>
+        </div>
+        <div class="dx-footer">
+          <span>API Center · arquitetura v1.0 · ADR 001–003</span>
+          <span>SEFAZ-SE · documento vivo</span>
+        </div>
       </main>
 
-      <aside class="doc-toc" aria-label="Nesta página">
-        <p class="doc-toc-title">Nesta página</p>
-        ${toc}
+      <aside class="dx-toc" aria-label="Nesta página">
+        <div class="dx-toc-card">
+          <p class="dx-toc-title">Nesta página</p>
+          <nav class="doc-toc">${toc}</nav>
+        </div>
+        <div class="dx-meta-card">
+          <p>Estado do documento</p>
+          <div class="dx-meta-row"><span>ADRs aceitos</span><b>3</b></div>
+          <div class="dx-meta-row"><span>Seções</span><b>${DOC_SECTIONS.length}</b></div>
+          <div class="dx-meta-row"><span>Slides</span><b>${SLIDES.length}</b></div>
+          <div class="dx-meta-row"><span>Última revisão</span><b>2026-12</b></div>
+        </div>
       </aside>
     </div>
 
@@ -132,7 +169,7 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     </div>`;
 
   const modeButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('.docs-mode'));
-  const navLinks = Array.from(root.querySelectorAll<HTMLButtonElement>('.docs-nav-link'));
+  const navLinks = Array.from(root.querySelectorAll<HTMLButtonElement>('.dx-nav-link'));
   const tocLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.doc-toc a'));
   const sectionEls = Array.from(root.querySelectorAll<HTMLElement>('[data-section]'));
   const slidesEl = root.querySelector<HTMLDivElement>('[data-slides]')!;
@@ -145,12 +182,17 @@ export function createDocsView(root: HTMLElement): DocsHandle {
   const filterInput = root.querySelector<HTMLInputElement>('[data-doc-filter]')!;
   const navEmpty = root.querySelector<HTMLElement>('[data-nav-empty]')!;
   const navBlocks = Array.from(root.querySelectorAll<HTMLElement>('[data-nav-group]'));
+  const pagerPrev = root.querySelector<HTMLButtonElement>('[data-pager="prev"]')!;
+  const pagerNext = root.querySelector<HTMLButtonElement>('[data-pager="next"]')!;
+  const pagerPrevLabel = root.querySelector<HTMLElement>('[data-pager-label="prev"]')!;
+  const pagerNextLabel = root.querySelector<HTMLElement>('[data-pager-label="next"]')!;
 
   let mode: DocsMode = 'doc';
   let opened = false;
   let slideIndex = 0;
   let savedScroll = 0;
   let scrollFrame = 0;
+  let activeIndex = 0;
 
   function activeLink(target: string): void {
     for (const link of navLinks) {
@@ -167,22 +209,40 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     }
   }
 
+  function updatePager(index: number): void {
+    activeIndex = index;
+    const prev = DOC_SECTIONS[index - 1];
+    const next = DOC_SECTIONS[index + 1];
+    pagerPrevLabel.textContent = prev ? prev.title : 'Início';
+    pagerNextLabel.textContent = next ? next.title : 'Fim';
+    pagerPrev.disabled = !prev;
+    pagerNext.disabled = !next;
+  }
+
   function syncActiveSection(): void {
     scrollFrame = 0;
     if (!opened || mode !== 'doc') return;
     const doc = document.documentElement;
     if (window.scrollY + window.innerHeight >= doc.scrollHeight - 4) {
-      const last = sectionEls[sectionEls.length - 1];
-      if (last) activeLink(last.id);
+      const lastIndex = sectionEls.length - 1;
+      const last = sectionEls[lastIndex];
+      if (last) {
+        activeLink(last.id);
+        updatePager(lastIndex);
+      }
       return;
     }
-    let current = sectionEls[0];
-    for (const section of sectionEls) {
+    let current = 0;
+    sectionEls.forEach((section, index) => {
       if (section.getBoundingClientRect().top <= 210) {
-        current = section;
+        current = index;
       }
+    });
+    const currentEl = sectionEls[current];
+    if (currentEl) {
+      activeLink(currentEl.id);
+      updatePager(current);
     }
-    if (current) activeLink(current.id);
   }
 
   function onScroll(): void {
@@ -191,10 +251,12 @@ export function createDocsView(root: HTMLElement): DocsHandle {
   }
 
   function goToSection(id: string, smooth = true): void {
+    const index = DOC_SECTIONS.findIndex((section) => section.id === id);
     const section = root.querySelector<HTMLElement>(`#${id}`);
     if (!section) return;
     section.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
     activeLink(id);
+    if (index >= 0) updatePager(index);
   }
 
   function renderSlide(): void {
@@ -245,7 +307,7 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     let visible = 0;
     for (const block of navBlocks) {
       let blockVisible = 0;
-      block.querySelectorAll<HTMLButtonElement>('.docs-nav-link').forEach((link) => {
+      block.querySelectorAll<HTMLButtonElement>('.dx-nav-link').forEach((link) => {
         const match = link.textContent?.toLowerCase().includes(term) ?? false;
         link.hidden = !match;
         if (match) {
@@ -286,6 +348,16 @@ export function createDocsView(root: HTMLElement): DocsHandle {
         goToSection(button.dataset.target);
       }
     });
+  });
+
+  pagerPrev.addEventListener('click', () => {
+    const prev = DOC_SECTIONS[activeIndex - 1];
+    if (prev) goToSection(prev.id);
+  });
+
+  pagerNext.addEventListener('click', () => {
+    const next = DOC_SECTIONS[activeIndex + 1];
+    if (next) goToSection(next.id);
   });
 
   filterInput.addEventListener('input', () => filterNav(filterInput.value));
@@ -357,6 +429,7 @@ export function createDocsView(root: HTMLElement): DocsHandle {
         mode = 'doc';
         window.addEventListener('scroll', onScroll, { passive: true });
       }
+      updatePager(0);
       activeLink(sectionEls[0]?.id ?? '');
       window.requestAnimationFrame(syncActiveSection);
     },
