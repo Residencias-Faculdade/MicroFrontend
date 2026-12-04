@@ -1,0 +1,295 @@
+import {
+  ALL_SECTIONS,
+  SECTION_LABELS,
+  createUser,
+  deleteUser,
+  listUsers,
+  updateUser,
+  type Role,
+  type Section,
+  type Session,
+  type StoredUser,
+  type UserInput,
+} from '../auth';
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function roleOptions(selected: Role): string {
+  return (['Admin', 'Operator', 'Viewer'] as Role[])
+    .map(
+      (role) =>
+        `<option value="${role}" ${role === selected ? 'selected' : ''}>${role}</option>`,
+    )
+    .join('');
+}
+
+function sectionChecks(sections: Section[], disabled: boolean): string {
+  return ALL_SECTIONS.map(
+    (section) => `
+      <label class="admin-check">
+        <input type="checkbox" class="au-section" value="${section}"
+          ${sections.includes(section) ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
+        ${SECTION_LABELS[section]}
+      </label>
+    `,
+  ).join('');
+}
+
+function sectionsLabel(user: StoredUser): string {
+  if (user.role === 'Admin') {
+    return 'todos';
+  }
+  if (user.sections.length === 0) {
+    return 'nenhum';
+  }
+  return user.sections.map((section) => SECTION_LABELS[section]).join(', ');
+}
+
+export function renderAdminUsers(
+  host: HTMLElement,
+  session: Session,
+  onChange: () => void,
+): void {
+  let editingId: string | null = null;
+
+  host.innerHTML = `
+    <section class="admin-view-inner">
+      <header class="admin-head">
+        <div>
+          <span class="eyebrow">Administração</span>
+          <h2>Usuários e acessos</h2>
+          <p class="muted">Crie contas e defina quais áreas cada pessoa pode acessar.</p>
+        </div>
+      </header>
+
+      <div class="admin-card">
+        <h3 id="au-form-title">Novo usuário</h3>
+        <form id="au-form" class="admin-form" novalidate>
+          <div class="admin-grid">
+            <label class="admin-field">
+              <span>Nome</span>
+              <input id="au-name" type="text" autocomplete="off" />
+            </label>
+            <label class="admin-field">
+              <span>E-mail</span>
+              <input id="au-email" type="email" autocomplete="off" />
+            </label>
+            <label class="admin-field">
+              <span>Senha</span>
+              <input id="au-password" type="password" autocomplete="new-password" />
+            </label>
+            <label class="admin-field">
+              <span>Perfil</span>
+              <select id="au-role">${roleOptions('Viewer')}</select>
+            </label>
+          </div>
+
+          <fieldset class="admin-sections">
+            <legend>Acessos</legend>
+            <div id="au-sections" class="admin-checks">${sectionChecks(ALL_SECTIONS, false)}</div>
+          </fieldset>
+
+          <label class="admin-check admin-active">
+            <input id="au-active" type="checkbox" checked />
+            Usuário ativo
+          </label>
+
+          <div class="admin-actions">
+            <button id="au-submit" class="btn btn-primary" type="submit">Criar usuário</button>
+            <button id="au-cancel" class="btn" type="button" hidden>Cancelar</button>
+          </div>
+        </form>
+      </div>
+
+      <p id="au-feedback" class="admin-feedback" role="status"></p>
+
+      <div class="admin-card">
+        <h3>Usuários cadastrados</h3>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>E-mail</th>
+                <th>Perfil</th>
+                <th>Acessos</th>
+                <th>Status</th>
+                <th class="admin-col-actions">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="au-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  `;
+
+  const form = host.querySelector('#au-form') as HTMLFormElement;
+  const formTitle = host.querySelector('#au-form-title') as HTMLHeadingElement;
+  const nameInput = host.querySelector('#au-name') as HTMLInputElement;
+  const emailInput = host.querySelector('#au-email') as HTMLInputElement;
+  const passwordInput = host.querySelector('#au-password') as HTMLInputElement;
+  const roleSelect = host.querySelector('#au-role') as HTMLSelectElement;
+  const sectionsHost = host.querySelector('#au-sections') as HTMLDivElement;
+  const activeInput = host.querySelector('#au-active') as HTMLInputElement;
+  const submitBtn = host.querySelector('#au-submit') as HTMLButtonElement;
+  const cancelBtn = host.querySelector('#au-cancel') as HTMLButtonElement;
+  const feedback = host.querySelector('#au-feedback') as HTMLParagraphElement;
+  const rows = host.querySelector('#au-rows') as HTMLTableSectionElement;
+
+  function currentSections(): Section[] {
+    return Array.from(host.querySelectorAll<HTMLInputElement>('.au-section'))
+      .filter((input) => input.checked)
+      .map((input) => input.value as Section);
+  }
+
+  function syncSectionsForRole(): void {
+    const locked = roleSelect.value === 'Admin';
+    sectionsHost.innerHTML = sectionChecks(
+      locked ? ALL_SECTIONS : currentSections(),
+      locked,
+    );
+  }
+
+  function paintRows(): void {
+    const users = listUsers();
+    rows.innerHTML = users
+      .map(
+        (user) => `
+          <tr>
+            <td>${escapeHtml(user.name)}</td>
+            <td>${escapeHtml(user.email)}</td>
+            <td><span class="admin-pill">${user.role}</span></td>
+            <td class="admin-access">${escapeHtml(sectionsLabel(user))}</td>
+            <td>
+              <span class="admin-status ${user.active ? 'on' : 'off'}">
+                ${user.active ? 'Ativo' : 'Inativo'}
+              </span>
+            </td>
+            <td class="admin-col-actions">
+              <button class="link-btn" data-action="edit" data-id="${user.id}">Editar</button>
+              <button class="link-btn danger" data-action="delete" data-id="${user.id}"
+                ${user.id === session.userId ? 'disabled' : ''}>Excluir</button>
+            </td>
+          </tr>
+        `,
+      )
+      .join('');
+  }
+
+  function setFeedback(text: string, kind: 'ok' | 'error' | '' = ''): void {
+    feedback.textContent = text;
+    feedback.className = `admin-feedback ${kind}`;
+  }
+
+  function resetForm(): void {
+    editingId = null;
+    form.reset();
+    roleSelect.value = 'Viewer';
+    activeInput.checked = true;
+    sectionsHost.innerHTML = sectionChecks(ALL_SECTIONS, false);
+    passwordInput.value = '';
+    passwordInput.placeholder = '';
+    formTitle.textContent = 'Novo usuário';
+    submitBtn.textContent = 'Criar usuário';
+    cancelBtn.hidden = true;
+  }
+
+  function startEdit(id: string): void {
+    const user = listUsers().find((item) => item.id === id);
+    if (!user) {
+      return;
+    }
+    editingId = id;
+    nameInput.value = user.name;
+    emailInput.value = user.email;
+    passwordInput.value = '';
+    passwordInput.placeholder = 'Nova senha (opcional)';
+    roleSelect.value = user.role;
+    activeInput.checked = user.active;
+    sectionsHost.innerHTML = sectionChecks(
+      user.role === 'Admin' ? ALL_SECTIONS : user.sections,
+      user.role === 'Admin',
+    );
+    formTitle.textContent = `Editar ${user.name}`;
+    submitBtn.textContent = 'Salvar alterações';
+    cancelBtn.hidden = false;
+    setFeedback('');
+    nameInput.focus();
+  }
+
+  function collect(): UserInput {
+    return {
+      name: nameInput.value,
+      email: emailInput.value,
+      password: passwordInput.value || undefined,
+      role: roleSelect.value as Role,
+      sections: currentSections(),
+      active: activeInput.checked,
+    };
+  }
+
+  roleSelect.addEventListener('change', syncSectionsForRole);
+
+  cancelBtn.addEventListener('click', () => {
+    resetForm();
+    setFeedback('');
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    submitBtn.disabled = true;
+    const input = collect();
+    const action = editingId ? updateUser(editingId, input) : createUser(input);
+    action
+      .then(() => {
+        setFeedback(editingId ? 'Usuário atualizado.' : 'Usuário criado.', 'ok');
+        resetForm();
+        paintRows();
+        onChange();
+      })
+      .catch((error: unknown) => {
+        setFeedback(error instanceof Error ? error.message : 'Falha ao salvar usuário.', 'error');
+      })
+      .finally(() => {
+        submitBtn.disabled = false;
+      });
+  });
+
+  rows.addEventListener('click', (event) => {
+    const target = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
+    if (!target) {
+      return;
+    }
+    const id = target.dataset.id;
+    if (!id) {
+      return;
+    }
+    if (target.dataset.action === 'edit') {
+      startEdit(id);
+      return;
+    }
+    if (target.dataset.action === 'delete') {
+      const user = listUsers().find((item) => item.id === id);
+      if (user && window.confirm(`Excluir o usuário "${user.name}"?`)) {
+        try {
+          deleteUser(id, session.userId);
+          setFeedback('Usuário excluído.', 'ok');
+          paintRows();
+          onChange();
+        } catch (error) {
+          setFeedback(error instanceof Error ? error.message : 'Falha ao excluir.', 'error');
+        }
+      }
+    }
+  });
+
+  paintRows();
+}

@@ -222,3 +222,38 @@ orders-crud:
 - Tutorial Angular 21 passo a passo: `Requisitos-Microfrontend.md`
 - Diagramas C4/ER/sequência: `Arquitetura-Visual.md`
 - `npm run dev` precisa dos frontends rodando nas URLs do `microfrontends.json`; `npm run build` bakeia `VITE_*` do `.env`.
+
+## Perfis de execução
+
+O mesmo código roda em dois perfis, escolhidos por variável de ambiente (sem duplicar repositório):
+
+| Perfil | `VITE_AUTH_MODE` | Autenticação | Dados | Uso |
+|---|---|---|---|---|
+| `docker` | `keycloak` | Keycloak OIDC | json-server + mock gateway | `docker compose up` |
+| `cloud` | `local` | Login no shell (visual do Keycloak) | navegador (localStorage) | Vercel |
+
+### Perfil cloud (front-only)
+
+- Login próprio no shell (`src/auth.ts`), sem Keycloak. Sessão em `localStorage` com expiração e "lembrar-me".
+- Tela de login com o mesmo visual do Keycloak (`src/views/login.ts`).
+- Administração de usuários dentro do shell (`src/views/admin-users.ts`), visível apenas para `Admin`:
+  criar, editar, desativar, excluir e redefinir senha; perfil (`Admin`/`Operator`/`Viewer`) e áreas liberadas por usuário.
+- A sidebar filtra os micro frontends conforme os acessos do usuário.
+- Usuário inicial: **admin@apicenter** / **admin123**.
+- Como é front-only, usuários e dados vivem no navegador e a autorização é cosmética (projeto de estudos).
+- Em cloud (`hostname` diferente de `localhost`), o shell instala uma API local em memória (`src/local-api.ts`)
+  que responde às chamadas `http://localhost:*` dos micro frontends com dados em `localStorage`, com seed inicial.
+
+### Deploy no Vercel
+
+```bash
+# 1. autentique o CLI uma vez
+npx vercel login
+
+# 2. deploy dos 5 micro frontends + shell cloud
+node scripts/deploy-cloud.mjs
+```
+
+O script publica cada repositório, grava `public/microfrontends.cloud.json` com as URLs e
+publica o shell usando `VITE_AUTH_MODE=local` e `VITE_REGISTRY_URL=/microfrontends.cloud.json`.
+Cada repositório de micro frontend tem seu próprio `vercel.json` (build estático + CORS).

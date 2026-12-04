@@ -1,33 +1,37 @@
-// SHELL ATIVIDADENGX - Orquestradora de Micro Frontends via Web Components
-// Este arquivo é o cérebro da casca: autentica no Keycloak, carrega o registro
-// de micro frontends e injeta cada um como Custom Element isolado.
-
 import Keycloak from 'keycloak-js';
+import { mountBoxLoader, type BoxLoaderHandle } from './components/loader/box-loader';
+import { installLocalApi } from './local-api';
+import { AUTH_MODE, REGISTRY_URL } from './config';
+import {
+  canAccess,
+  clearSession,
+  ensureSeed,
+  getSession,
+  type Section,
+  type Session,
+} from './auth';
+import { hideLogin, showLogin } from './views/login';
+import { renderAdminUsers } from './views/admin-users';
 
-// Contrato que o outro projeto precisa respeitar (ver CONEXAO-MICROFRONTEND.md)
-// tag = nome do Web Component com hífen, url = main.js com CORS, title = rótulo da sidebar
 type Microfrontend = {
   tag: string;
   url: string;
   title: string;
 };
 
-// Loader animado de 3 caixas usado no loading global e local
-import { mountBoxLoader, type BoxLoaderHandle } from './components/loader/box-loader';
-
-// Cache de elementos do DOM da shell (index.html)
-const statusEl = document.getElementById('status') as HTMLDivElement; // "X micro frontends disponíveis"
-const container = document.getElementById('microfrontends') as HTMLDivElement; // onde os Wrappers são inseridos
-const sidebarNav = document.getElementById('sidebarNav') as HTMLElement; // nav lateral com botões
-const logoutBtn = document.getElementById('logoutBtn') as HTMLButtonElement; // botão Sair
-const userInfo = document.getElementById('userInfo') as HTMLSpanElement; // nome do usuário logado
-const appLayout = document.getElementById('appLayout') as HTMLDivElement; // grid sidebar + main (escondido até auth)
-const loadingEl = document.getElementById('loading') as HTMLDivElement; // tela de loading
-const errorBox = document.getElementById('errorBox') as HTMLDivElement; // caixa vermelha de erro Keycloak
+const statusEl = document.getElementById('status') as HTMLDivElement;
+const container = document.getElementById('microfrontends') as HTMLDivElement;
+const adminView = document.getElementById('adminView') as HTMLDivElement;
+const sidebarNav = document.getElementById('sidebarNav') as HTMLElement;
+const logoutBtn = document.getElementById('logoutBtn') as HTMLButtonElement;
+const userInfo = document.getElementById('userInfo') as HTMLSpanElement;
+const appLayout = document.getElementById('appLayout') as HTMLDivElement;
+const loadingEl = document.getElementById('loading') as HTMLDivElement;
+const errorBox = document.getElementById('errorBox') as HTMLDivElement;
 const errorMsg = document.getElementById('errorMsg') as HTMLParagraphElement;
-const retryBtn = document.getElementById('retryBtn') as HTMLButtonElement; // botão Tentar novamente
-const sidebarToggle = document.getElementById('sidebarToggle') as HTMLButtonElement | null; // botão ☰ abre/fecha sidebar
-const siteHeader = document.getElementById('siteHeader') as HTMLElement; // header (escondido no loading)
+const retryBtn = document.getElementById('retryBtn') as HTMLButtonElement;
+const sidebarToggle = document.getElementById('sidebarToggle') as HTMLButtonElement | null;
+const siteHeader = document.getElementById('siteHeader') as HTMLElement;
 const headerTitle = document.getElementById('headerTitle') as HTMLHeadingElement;
 const sideUserName = document.getElementById('sideUserName') as HTMLElement;
 const logoutBtnSide = document.getElementById('logoutBtnSide') as HTMLButtonElement;
@@ -40,11 +44,15 @@ const avatarBtn = document.getElementById('avatarBtn') as HTMLButtonElement;
 const profileModal = document.getElementById('profileModal') as HTMLDivElement;
 const profileClose = document.getElementById('profileClose') as HTMLButtonElement;
 
-// Ícones inline (estilo lucide) por micro frontend
 const ICONS: Record<string, string> = {
-  users: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
-  file: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
-  grid: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>',
+  users:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  file:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
+  grid:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>',
+  shield:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>',
 };
 
 function iconFor(tag: string): string {
@@ -53,18 +61,29 @@ function iconFor(tag: string): string {
   return ICONS.grid;
 }
 
-// Sidebar retrátil (persiste preferência)
+function sectionForTag(tag: string): Section {
+  if (tag.includes('member')) return 'members';
+  if (tag.includes('project')) return 'projects';
+  if (tag.includes('tags')) return 'tags';
+  if (tag.includes('gateway')) return 'gateway';
+  return 'posts';
+}
+
 function initSidebarToggle(): void {
   try {
     if (localStorage.getItem('sidebarCollapsed') === 'true') {
       appLayout.classList.add('sidebar-collapsed');
     }
-  } catch { /* ignore */ }
+  } catch {
+    void 0;
+  }
   sidebarToggle?.addEventListener('click', () => {
     const collapsed = appLayout.classList.toggle('sidebar-collapsed');
     try {
       localStorage.setItem('sidebarCollapsed', String(collapsed));
-    } catch { /* ignore */ }
+    } catch {
+      void 0;
+    }
   });
 }
 
@@ -72,10 +91,12 @@ initSidebarToggle();
 
 let globalLoader: BoxLoaderHandle | null = null;
 
-// Mostra loader global só se ainda não estiver tudo carregado
 function startGlobalLoader(): void {
-  // Evita piscar loader se já buscou antes e todos customElements já existem
-  if (container.children.length > 0 && microfrontends.length > 0 && microfrontends.every((entry) => customElements.get(entry.tag))) {
+  if (
+    container.children.length > 0 &&
+    microfrontends.length > 0 &&
+    microfrontends.every((entry) => customElements.get(entry.tag))
+  ) {
     return;
   }
   loadingEl.innerHTML = '';
@@ -93,59 +114,26 @@ function stopGlobalLoader(): void {
 
 async function finishGlobalLoader(): Promise<void> {
   if (globalLoader) {
-    await globalLoader.showFinal(); // animação final antes de sumir
+    await globalLoader.showFinal();
     globalLoader.destroy();
     globalLoader = null;
   }
 }
 
-let microfrontends: Microfrontend[] = []; // lista vinda de /microfrontends.json
-let activeTag: string | null = null; // qual micro frontend está visível
+let microfrontends: Microfrontend[] = [];
+let activeTag: string | null = null;
 
-// Config do Keycloak - lê do .env (VITE_KEYCLOAK_*) com fallback localhost para dev
 const keycloak = new Keycloak({
   url: import.meta.env.VITE_KEYCLOAK_URL ?? 'http://localhost:8080',
   realm: import.meta.env.VITE_KEYCLOAK_REALM ?? 'atividadengx',
   clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? 'frontend',
 });
 
-// Fluxo principal: autentica -> carrega micro frontends -> mostra app
-async function initAuth(): Promise<void> {
-  const shouldShowLoader = !isAlreadyLoaded();
-  if (shouldShowLoader) startGlobalLoader();
-  try {
-    await keycloak.init({
-      onLoad: 'login-required', // obriga login, redireciona para Keycloak se não logado
-      pkceMethod: 'S256', // PKCE para publicClient (sem secret), precisa estar em realm.json
-      checkLoginIframe: false, // desativa iframe de checagem (usa silent-check-sso.html se precisar)
-    });
-    updateAuthUi(true); // mostra Sair + username
-    scheduleRefresh(); // agenda renovação de token a cada 20s
-    await loadMicrofrontends(); // busca JSON e monta DOM
-    if (shouldShowLoader) await finishGlobalLoader();
-    showApp(); // esconde loading/error, mostra grid sidebar+main
-  } catch (error) {
-    updateAuthUi(false);
-    showError(error); // mostra caixa vermelha com mensagem
-  } finally {
-    stopGlobalLoader();
-  }
-}
-
-// Verifica se já carregou antes (evita refazer fetch e piscar loader)
-function isAlreadyLoaded(): boolean {
-  return microfrontends.length > 0 && microfrontends.every((entry) => customElements.get(entry.tag) !== undefined);
-}
-
-// Atualiza header + sidebar com nome do usuário logado
-function updateAuthUi(authenticated: boolean): void {
-  const name = authenticated
-    ? ((keycloak.tokenParsed as { preferred_username?: string })?.preferred_username ?? 'autenticado')
-    : '';
+function updateHeader(name: string): void {
   const first = name.split('@')[0].split(' ')[0] || name || 'Micro Frontends';
-  headerTitle.textContent = authenticated ? `bem vindo, ${first}` : 'Micro Frontends';
-  userInfo.textContent = name;
-  sideUserName.textContent = name;
+  headerTitle.textContent = name ? `bem vindo, ${first}` : 'Micro Frontends';
+  userInfo.textContent = name || 'autenticado';
+  sideUserName.textContent = name || 'autenticado';
   profileModal.style.display = 'none';
 }
 
@@ -156,19 +144,26 @@ function showApp(): void {
   appLayout.style.display = 'grid';
 }
 
-function showError(error: unknown): void {
+function showError(message: string): void {
   stopGlobalLoader();
   loadingEl.style.display = 'none';
+  siteHeader.style.display = 'none';
+  appLayout.style.display = 'none';
   errorBox.style.display = 'block';
-  const message = error instanceof Error ? error.message : String(error);
-  errorMsg.textContent = `Falha ao conectar no Keycloak: ${message}. Verifique se o container keycloak esta em http://localhost:8080 e se o realm atividadengx foi importado.`;
+  errorMsg.textContent = message;
 }
 
-// Renova token a cada 20s; se falhar, força login de novo
+function isAlreadyLoaded(): boolean {
+  return (
+    microfrontends.length > 0 &&
+    microfrontends.every((entry) => customElements.get(entry.tag) !== undefined)
+  );
+}
+
 function scheduleRefresh(): void {
   setInterval(async () => {
     try {
-      await keycloak.updateToken(30); // renova se expira em <30s
+      await keycloak.updateToken(30);
     } catch {
       await keycloak.login();
     }
@@ -176,24 +171,32 @@ function scheduleRefresh(): void {
 }
 
 function doLogout(): void {
+  if (AUTH_MODE === 'local') {
+    clearSession();
+    window.location.reload();
+    return;
+  }
   void keycloak.logout({ redirectUri: window.location.origin });
 }
+
 logoutBtn.addEventListener('click', doLogout);
 logoutBtnSide.addEventListener('click', doLogout);
+
 retryBtn.addEventListener('click', () => {
+  if (AUTH_MODE === 'local') {
+    window.location.reload();
+    return;
+  }
   errorBox.style.display = 'none';
   loadingEl.style.display = 'grid';
-  void initAuth();
+  void initKeycloakAuth();
 });
 
-// --- Pesquisa da sidebar (lupa abre modal, filtra itens, Enter navega) ---
 function renderSearch(filter: string): void {
   const q = filter.trim().toLowerCase();
   const items = microfrontends.filter(
     (entry) =>
-      !q ||
-      entry.title.toLowerCase().includes(q) ||
-      entry.tag.toLowerCase().includes(q),
+      !q || entry.title.toLowerCase().includes(q) || entry.tag.toLowerCase().includes(q),
   );
   searchList.innerHTML = '';
   if (items.length === 0) {
@@ -245,7 +248,6 @@ document.addEventListener('keydown', (ev) => {
   }
 });
 
-// --- Perfil (modal central com nome, Sair e X) ---
 function openProfile(): void {
   profileModal.style.display = 'flex';
 }
@@ -260,17 +262,50 @@ profileModal.addEventListener('click', (ev) => {
   if (ev.target === profileModal) closeProfile();
 });
 
-// Busca /microfrontends.json, cria botão na sidebar e wrapper <tag></tag> para cada entrada
-async function loadMicrofrontends(): Promise<void> {
-  const response = await fetch('/microfrontends.json');
-  microfrontends = await response.json();
+function addAdminButton(session: Session): void {
+  const button = document.createElement('button');
+  button.className = 'sidebar-btn';
+  button.title = 'admin-users';
+  button.dataset.admin = 'true';
+  button.innerHTML = `<span class="nav-icon">${ICONS.shield}</span><span>Administração</span>`;
+  button.addEventListener('click', () => openAdmin(session));
+  sidebarNav.appendChild(button);
+}
+
+function openAdmin(session: Session): void {
+  activeTag = 'admin-users';
+  document
+    .querySelectorAll<HTMLButtonElement>('.sidebar-btn')
+    .forEach((button) => button.classList.toggle('active', button.dataset.admin === 'true'));
+  document
+    .querySelectorAll<HTMLDivElement>('.microfrontend-wrapper')
+    .forEach((wrapper) => wrapper.classList.add('hidden'));
+  container.style.display = 'none';
+  adminView.style.display = 'block';
+  renderAdminUsers(adminView, session, () => {
+    const atual = getSession();
+    if (!atual || atual.role !== 'Admin') {
+      window.location.reload();
+      return;
+    }
+    updateHeader(atual.name);
+  });
+}
+
+async function loadMicrofrontends(session?: Session): Promise<void> {
+  const response = await fetch(REGISTRY_URL);
+  if (!response.ok) {
+    throw new Error(`registry ${REGISTRY_URL} respondeu ${response.status}`);
+  }
+  const registry = (await response.json()) as Microfrontend[];
+  microfrontends = session
+    ? registry.filter((entry) => canAccess(session, sectionForTag(entry.tag)))
+    : registry;
 
   statusEl.textContent = `${microfrontends.length} micro frontends disponiveis`;
-
   sidebarNav.innerHTML = '';
 
   for (const entry of microfrontends) {
-    // Botão na sidebar com ícone
     const button = document.createElement('button');
     button.className = 'sidebar-btn';
     button.title = entry.tag;
@@ -279,12 +314,10 @@ async function loadMicrofrontends(): Promise<void> {
     button.addEventListener('click', () => void selectMicrofrontend(entry.tag));
     sidebarNav.appendChild(button);
 
-    // Wrapper em tela cheia (sem header de debug) — só o mount do Web Component
     const wrapper = document.createElement('div');
     wrapper.className = 'microfrontend-wrapper hidden';
     wrapper.id = `wrapper-${entry.tag}`;
 
-    // Mount onde o Custom Element vive: <member-manager></member-manager>
     const mount = document.createElement('div');
     mount.className = 'microfrontend-mount';
     mount.innerHTML = `<${entry.tag}></${entry.tag}>`;
@@ -292,33 +325,42 @@ async function loadMicrofrontends(): Promise<void> {
     container.appendChild(wrapper);
   }
 
+  if (session && AUTH_MODE === 'local' && session.role === 'Admin') {
+    addAdminButton(session);
+  }
+
   wireProjectLink();
 
-  // Auto-seleciona o primeiro micro frontend
   if (microfrontends.length > 0) {
     await selectMicrofrontend(microfrontends[0].tag);
+  } else if (session && session.role === 'Admin') {
+    openAdmin(session);
   }
 }
 
-// --- Comunicação PROJETOS <-> MEMBROS (sem rebuild, sem banner visual) ---
-// project-list emite `project-selected`; a shell repassa como atributo/prop para member-manager
 function applyProjectToMembers(projectId: string): void {
   try {
     localStorage.setItem('selectedProjectId', projectId);
-  } catch { /* ignore */ }
-  const memberEl = document.querySelector('member-manager') as unknown as HTMLElement & { projectId?: string };
+  } catch {
+    void 0;
+  }
+  const memberEl = document.querySelector('member-manager') as unknown as HTMLElement & {
+    projectId?: string;
+  };
   if (memberEl) {
     memberEl.setAttribute('projectid', projectId);
     memberEl.setAttribute('project-id', projectId);
     try {
       (memberEl as unknown as Record<string, unknown>)['projectId'] = projectId;
-    } catch { /* ignore */ }
+    } catch {
+      void 0;
+    }
   }
   window.dispatchEvent(new CustomEvent('project-selected', { detail: projectId }));
 }
 
 function wireProjectLink(): void {
-  const projectEl = document.querySelector('mfe-project-list') as unknown as HTMLElement | null;
+  const projectEl = document.querySelector('mfe-project-list') as HTMLElement | null;
   if (projectEl && !projectEl.hasAttribute('data-link-wired')) {
     projectEl.setAttribute('data-link-wired', 'true');
     projectEl.addEventListener('project-selected', (ev) => {
@@ -339,16 +381,15 @@ function wireProjectLink(): void {
   });
 }
 
-// Troca visibilidade entre wrappers e carrega script se ainda não registrado
 async function selectMicrofrontend(tag: string): Promise<void> {
   activeTag = tag;
+  adminView.style.display = 'none';
+  container.style.display = '';
 
-  // Marca botão ativo na sidebar (compara pela tag, o botão tem ícone + texto)
   document.querySelectorAll<HTMLButtonElement>('.sidebar-btn').forEach((button) => {
     button.classList.toggle('active', button.title === tag);
   });
 
-  // Mostra só o wrapper da tag selecionada
   document.querySelectorAll<HTMLDivElement>('.microfrontend-wrapper').forEach((wrapper) => {
     const shouldShow = wrapper.id === `wrapper-${tag}`;
     wrapper.classList.toggle('hidden', !shouldShow);
@@ -362,7 +403,6 @@ async function selectMicrofrontend(tag: string): Promise<void> {
   let loaderHost: HTMLDivElement | null = null;
   let localLoader: BoxLoaderHandle | null = null;
 
-  // Loader local só se ainda não carregou o script (customElements.get == undefined)
   if (wrapper && mount && !customElements.get(tag)) {
     loaderHost = document.createElement('div');
     mount.appendChild(loaderHost);
@@ -377,12 +417,10 @@ async function selectMicrofrontend(tag: string): Promise<void> {
   }
 }
 
-// Injeta <script type="module" src=url> se ainda não existe customElements.get(tag)
-// O outro projeto precisa servir url com CORS * e registrar customElements.define(tag)
 function loadScript(url: string, tag: string): Promise<void> {
   return new Promise((resolve, reject) => {
     if (customElements.get(tag)) {
-      resolve(); // já carregado, evita redefinir
+      resolve();
       return;
     }
     const script = document.createElement('script');
@@ -394,4 +432,62 @@ function loadScript(url: string, tag: string): Promise<void> {
   });
 }
 
-void initAuth();
+async function initKeycloakAuth(): Promise<void> {
+  const shouldShowLoader = !isAlreadyLoaded();
+  if (shouldShowLoader) startGlobalLoader();
+  try {
+    await keycloak.init({
+      onLoad: 'login-required',
+      pkceMethod: 'S256',
+      checkLoginIframe: false,
+    });
+    const parsed = keycloak.tokenParsed as { preferred_username?: string } | undefined;
+    updateHeader(parsed?.preferred_username ?? 'autenticado');
+    scheduleRefresh();
+    await loadMicrofrontends();
+    if (shouldShowLoader) await finishGlobalLoader();
+    showApp();
+  } catch (error) {
+    updateHeader('');
+    const message = error instanceof Error ? error.message : String(error);
+    showError(
+      `Falha ao conectar no Keycloak: ${message}. Verifique se o container keycloak esta em http://localhost:8080 e se o realm atividadengx foi importado.`,
+    );
+  } finally {
+    stopGlobalLoader();
+  }
+}
+
+async function startLocalApp(session: Session): Promise<void> {
+  hideLogin();
+  startGlobalLoader();
+  try {
+    updateHeader(session.name);
+    await loadMicrofrontends(session);
+    showApp();
+    await finishGlobalLoader();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    showError(`Falha ao carregar micro frontends: ${message}.`);
+  } finally {
+    stopGlobalLoader();
+  }
+}
+
+async function bootstrap(): Promise<void> {
+  installLocalApi();
+  if (AUTH_MODE === 'local') {
+    await ensureSeed();
+    const session = getSession();
+    if (!session) {
+      loadingEl.style.display = 'none';
+      showLogin((newSession) => void startLocalApp(newSession));
+      return;
+    }
+    await startLocalApp(session);
+    return;
+  }
+  await initKeycloakAuth();
+}
+
+void bootstrap();

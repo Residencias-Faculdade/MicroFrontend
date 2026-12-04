@@ -1,0 +1,11 @@
+{
+  "buildCommand": "VITE_AUTH_MODE=local VITE_REGISTRY_URL=/microfrontends.cloud.json npm run build",
+  "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/microfrontends.cloud.json",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+    }
+  ],
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
