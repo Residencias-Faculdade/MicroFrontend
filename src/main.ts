@@ -12,6 +12,7 @@ import {
 } from './auth';
 import { hideLogin, showLogin } from './views/login';
 import { renderAdminUsers } from './views/admin-users';
+import { createDocsView, type DocsHandle } from './views/docs';
 
 type Microfrontend = {
   tag: string;
@@ -22,6 +23,7 @@ type Microfrontend = {
 const statusEl = document.getElementById('status') as HTMLDivElement;
 const container = document.getElementById('microfrontends') as HTMLDivElement;
 const adminView = document.getElementById('adminView') as HTMLDivElement;
+const docsView = document.getElementById('docsView') as HTMLDivElement;
 const sidebarNav = document.getElementById('sidebarNav') as HTMLElement;
 const logoutBtn = document.getElementById('logoutBtn') as HTMLButtonElement;
 const userInfo = document.getElementById('userInfo') as HTMLSpanElement;
@@ -51,6 +53,8 @@ const ICONS: Record<string, string> = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
   grid:
     '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>',
+  book:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>',
   shield:
     '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>',
 };
@@ -122,6 +126,7 @@ async function finishGlobalLoader(): Promise<void> {
 
 let microfrontends: Microfrontend[] = [];
 let activeTag: string | null = null;
+let docsHandle: DocsHandle | null = null;
 let keycloakIdentity: { name: string; email: string } | null = null;
 let keycloakIsAdmin = false;
 
@@ -201,7 +206,21 @@ function renderSearch(filter: string): void {
       !q || entry.title.toLowerCase().includes(q) || entry.tag.toLowerCase().includes(q),
   );
   searchList.innerHTML = '';
-  if (items.length === 0) {
+  const docsVisible =
+    !q || 'documentação documentacao arquitetura adr apresentação slides'.includes(q);
+  if (docsVisible) {
+    const docsItem = document.createElement('button');
+    docsItem.className = 'search-item';
+    docsItem.innerHTML = `<span class="nav-icon">${ICONS.book}</span><span></span><small></small>`;
+    (docsItem.children[1] as HTMLSpanElement).textContent = 'Documentação';
+    (docsItem.children[2] as HTMLElement).textContent = 'arquitetura · ADR';
+    docsItem.addEventListener('click', () => {
+      closeSearch();
+      openDocs();
+    });
+    searchList.appendChild(docsItem);
+  }
+  if (items.length === 0 && !docsVisible) {
     searchList.innerHTML = '<p class="search-empty muted">Nada encontrado na sidebar.</p>';
     return;
   }
@@ -264,6 +283,32 @@ profileModal.addEventListener('click', (ev) => {
   if (ev.target === profileModal) closeProfile();
 });
 
+function addDocsButton(): void {
+  const button = document.createElement('button');
+  button.className = 'sidebar-btn';
+  button.title = 'documentacao';
+  button.dataset.docs = 'true';
+  button.innerHTML = `<span class="nav-icon">${ICONS.book}</span><span>Documentação</span>`;
+  button.addEventListener('click', openDocs);
+  sidebarNav.appendChild(button);
+}
+
+function openDocs(): void {
+  activeTag = 'docs';
+  adminView.style.display = 'none';
+  container.style.display = 'none';
+  docsView.style.display = 'block';
+  appLayout.classList.add('docs-open');
+  appLayout.classList.add('sidebar-collapsed');
+  document
+    .querySelectorAll<HTMLButtonElement>('.sidebar-btn')
+    .forEach((button) => button.classList.toggle('active', button.dataset.docs === 'true'));
+  if (!docsHandle) {
+    docsHandle = createDocsView(docsView);
+  }
+  docsHandle.open();
+}
+
 function addAdminButton(identity: { name: string; email: string }): void {
   const button = document.createElement('button');
   button.className = 'sidebar-btn';
@@ -276,6 +321,9 @@ function addAdminButton(identity: { name: string; email: string }): void {
 
 function openAdmin(identity: { name: string; email: string }): void {
   activeTag = 'admin-users';
+  docsView.style.display = 'none';
+  appLayout.classList.remove('docs-open');
+  docsHandle?.close();
   document
     .querySelectorAll<HTMLButtonElement>('.sidebar-btn')
     .forEach((button) => button.classList.toggle('active', button.dataset.admin === 'true'));
@@ -335,9 +383,13 @@ async function loadMicrofrontends(session?: Session): Promise<void> {
   }
 
   if (session && AUTH_MODE === 'local' && session.role === 'Admin') {
+    addDocsButton();
     addAdminButton({ name: session.name, email: session.email });
   } else if (!session && keycloakIsAdmin && keycloakIdentity) {
+    addDocsButton();
     addAdminButton(keycloakIdentity);
+  } else {
+    addDocsButton();
   }
 
   wireProjectLink();
@@ -397,6 +449,9 @@ function wireProjectLink(): void {
 async function selectMicrofrontend(tag: string): Promise<void> {
   activeTag = tag;
   adminView.style.display = 'none';
+  docsView.style.display = 'none';
+  appLayout.classList.remove('docs-open');
+  docsHandle?.close();
   container.style.display = '';
 
   document.querySelectorAll<HTMLButtonElement>('.sidebar-btn').forEach((button) => {
