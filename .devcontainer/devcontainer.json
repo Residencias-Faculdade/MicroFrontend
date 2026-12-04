@@ -1,0 +1,39 @@
+{
+  "name": "APICenter workspace",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+      "version": "latest",
+      "moby": false
+    }
+  },
+  "remoteUser": "node",
+  "runArgs": ["--add-host=host.docker.internal:host-gateway"],
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/projetos,type=bind",
+  "workspaceFolder": "/workspaces/projetos",
+  "forwardPorts": [3000, 4201, 4202, 4203, 4204, 4205, 4000, 8080, 30081, 30082, 30083, 30084, 30085, 30086],
+  "portsAttributes": {
+    "3000": { "label": "shell" },
+    "4201": { "label": "members" },
+    "4202": { "label": "projects" },
+    "4203": { "label": "tags" },
+    "4204": { "label": "posts" },
+    "4205": { "label": "gateway" },
+    "4000": { "label": "gateway api" },
+    "8080": { "label": "keycloak" }
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "angular.ng-template",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "ms-azuretools.vscode-docker",
+        "ms-kubernetes-tools.vscode-kubernetes-tools"
+      ]
+    }
+  }
+}
