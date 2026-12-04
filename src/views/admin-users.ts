@@ -19,6 +19,8 @@ export interface AdminUsersOptions {
   onChange: () => void;
 }
 
+const DRAFT_KEY = 'apicenter:admin-user-draft';
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
@@ -169,6 +171,78 @@ export function renderAdminUsers(host: HTMLElement, options: AdminUsersOptions):
     );
   }
 
+  function clearDraft(): void {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      void 0;
+    }
+  }
+
+  function saveDraft(): void {
+    try {
+      localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+          editingId,
+          name: nameInput.value,
+          email: emailInput.value,
+          role: roleSelect.value,
+          projectId: projectSelect.value,
+          sections: currentSections(),
+          active: activeInput.checked,
+        }),
+      );
+    } catch {
+      void 0;
+    }
+  }
+
+  function restoreDraft(): void {
+    let draft:
+      | {
+          editingId?: string | null;
+          name?: string;
+          email?: string;
+          role?: string;
+          projectId?: string;
+          sections?: Section[];
+          active?: boolean;
+        }
+      | null = null;
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      draft = raw ? JSON.parse(raw) : null;
+    } catch {
+      draft = null;
+    }
+    if (!draft) {
+      return;
+    }
+    const target = draft.editingId
+      ? cachedUsers.find((user) => user.id === draft?.editingId)
+      : undefined;
+    editingId = target ? target.id : null;
+    editingEmail = target ? target.email : '';
+    nameInput.value = draft.name ?? '';
+    emailInput.value = draft.email ?? '';
+    roleSelect.value = draft.role ?? 'Viewer';
+    projectSelect.value = draft.projectId ?? '';
+    activeInput.checked = draft.active !== false;
+    const role = roleSelect.value as Role;
+    const sections = Array.isArray(draft.sections) ? draft.sections : [];
+    sectionsHost.innerHTML = sectionChecks(
+      role === 'Admin' ? ALL_SECTIONS : sections,
+      role === 'Admin',
+    );
+    if (editingId) {
+      passwordInput.placeholder = 'Nova senha (opcional)';
+      formTitle.textContent = `Editar ${draft.name || target?.name || ''}`;
+      submitBtn.textContent = 'Salvar alterações';
+      cancelBtn.hidden = false;
+    }
+  }
+
   async function loadProjects(): Promise<void> {
     const projects = await listProjectOptions();
     projectSelect.innerHTML = [
@@ -219,6 +293,7 @@ export function renderAdminUsers(host: HTMLElement, options: AdminUsersOptions):
   }
 
   function resetForm(): void {
+    clearDraft();
     editingId = null;
     editingEmail = '';
     form.reset();
@@ -256,6 +331,7 @@ export function renderAdminUsers(host: HTMLElement, options: AdminUsersOptions):
     cancelBtn.hidden = false;
     setFeedback('');
     nameInput.focus();
+    saveDraft();
   }
 
   function collect(): DirectoryInput {
@@ -272,6 +348,8 @@ export function renderAdminUsers(host: HTMLElement, options: AdminUsersOptions):
   }
 
   roleSelect.addEventListener('change', syncSectionsForRole);
+  form.addEventListener('input', saveDraft);
+  form.addEventListener('change', saveDraft);
 
   cancelBtn.addEventListener('click', () => {
     resetForm();
@@ -334,6 +412,9 @@ export function renderAdminUsers(host: HTMLElement, options: AdminUsersOptions):
     }
   });
 
-  void loadProjects();
-  void paintRows();
+  void (async () => {
+    await paintRows();
+    await loadProjects();
+    restoreDraft();
+  })();
 }
