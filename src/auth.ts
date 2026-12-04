@@ -9,6 +9,7 @@ export interface StoredUser {
   role: Role;
   sections: Section[];
   active: boolean;
+  projectId?: number;
   passwordHash: string;
   salt: string;
   createdAt: string;
@@ -30,6 +31,7 @@ export interface UserInput {
   role: Role;
   sections: Section[];
   active: boolean;
+  projectId?: number;
 }
 
 const USERS_KEY = 'apicenter:users';
@@ -253,6 +255,7 @@ export async function createUser(input: UserInput): Promise<StoredUser> {
     role: input.role,
     sections: normalizeSections(input.sections, input.role),
     active: input.active,
+    projectId: input.projectId,
     passwordHash: await hashPassword(input.password ?? '', salt),
     salt,
     createdAt: new Date().toISOString(),
@@ -291,6 +294,7 @@ export async function updateUser(id: string, input: UserInput): Promise<StoredUs
     role: input.role,
     sections: normalizeSections(input.sections, input.role),
     active: input.active,
+    projectId: input.projectId,
   };
   if (input.password) {
     next.salt = randomSalt();

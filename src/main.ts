@@ -122,6 +122,8 @@ async function finishGlobalLoader(): Promise<void> {
 
 let microfrontends: Microfrontend[] = [];
 let activeTag: string | null = null;
+let keycloakIdentity: { name: string; email: string } | null = null;
+let keycloakIsAdmin = false;
 
 const keycloak = new Keycloak({
   url: import.meta.env.VITE_KEYCLOAK_URL ?? 'http://localhost:8080',
@@ -262,17 +264,17 @@ profileModal.addEventListener('click', (ev) => {
   if (ev.target === profileModal) closeProfile();
 });
 
-function addAdminButton(session: Session): void {
+function addAdminButton(identity: { name: string; email: string }): void {
   const button = document.createElement('button');
   button.className = 'sidebar-btn';
   button.title = 'admin-users';
   button.dataset.admin = 'true';
   button.innerHTML = `<span class="nav-icon">${ICONS.shield}</span><span>Administração</span>`;
-  button.addEventListener('click', () => openAdmin(session));
+  button.addEventListener('click', () => openAdmin(identity));
   sidebarNav.appendChild(button);
 }
 
-function openAdmin(session: Session): void {
+function openAdmin(identity: { name: string; email: string }): void {
   activeTag = 'admin-users';
   document
     .querySelectorAll<HTMLButtonElement>('.sidebar-btn')
@@ -282,13 +284,20 @@ function openAdmin(session: Session): void {
     .forEach((wrapper) => wrapper.classList.add('hidden'));
   container.style.display = 'none';
   adminView.style.display = 'block';
-  renderAdminUsers(adminView, session, () => {
-    const atual = getSession();
-    if (!atual || atual.role !== 'Admin') {
-      window.location.reload();
-      return;
-    }
-    updateHeader(atual.name);
+  renderAdminUsers(adminView, {
+    currentUserEmail: identity.email,
+    onChange: () => {
+      if (AUTH_MODE !== 'local') {
+        updateHeader(identity.name);
+        return;
+      }
+      const atual = getSession();
+      if (!atual || atual.role !== 'Admin') {
+        window.location.reload();
+        return;
+      }
+      updateHeader(atual.name);
+    },
   });
 }
 
@@ -326,7 +335,9 @@ async function loadMicrofrontends(session?: Session): Promise<void> {
   }
 
   if (session && AUTH_MODE === 'local' && session.role === 'Admin') {
-    addAdminButton(session);
+    addAdminButton({ name: session.name, email: session.email });
+  } else if (!session && keycloakIsAdmin && keycloakIdentity) {
+    addAdminButton(keycloakIdentity);
   }
 
   wireProjectLink();
@@ -334,7 +345,9 @@ async function loadMicrofrontends(session?: Session): Promise<void> {
   if (microfrontends.length > 0) {
     await selectMicrofrontend(microfrontends[0].tag);
   } else if (session && session.role === 'Admin') {
-    openAdmin(session);
+    openAdmin({ name: session.name, email: session.email });
+  } else if (keycloakIsAdmin && keycloakIdentity) {
+    openAdmin(keycloakIdentity);
   }
 }
 
@@ -415,6 +428,13 @@ async function selectMicrofrontend(tag: string): Promise<void> {
     if (localLoader) localLoader.destroy();
     if (loaderHost) loaderHost.remove();
   }
+
+  if (tag.includes('member')) {
+    const savedProject = localStorage.getItem('selectedProjectId');
+    if (savedProject) {
+      window.dispatchEvent(new CustomEvent('project-selected', { detail: savedProject }));
+    }
+  }
 }
 
 function loadScript(url: string, tag: string): Promise<void> {
@@ -441,7 +461,19 @@ async function initKeycloakAuth(): Promise<void> {
       pkceMethod: 'S256',
       checkLoginIframe: false,
     });
-    const parsed = keycloak.tokenParsed as { preferred_username?: string } | undefined;
+    const parsed = keycloak.tokenParsed as
+      | {
+          preferred_username?: string;
+          email?: string;
+          realm_access?: { roles?: string[] };
+        }
+      | undefined;
+    const roles = parsed?.realm_access?.roles ?? [];
+    keycloakIdentity = {
+      name: parsed?.preferred_username ?? 'autenticado',
+      email: parsed?.email ?? '',
+    };
+    keycloakIsAdmin = roles.includes('admin');
     updateHeader(parsed?.preferred_username ?? 'autenticado');
     scheduleRefresh();
     await loadMicrofrontends();

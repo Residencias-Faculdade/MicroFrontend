@@ -237,7 +237,11 @@ O mesmo código roda em dois perfis, escolhidos por variável de ambiente (sem d
 - Login próprio no shell (`src/auth.ts`), sem Keycloak. Sessão em `localStorage` com expiração e "lembrar-me".
 - Tela de login com o mesmo visual do Keycloak (`src/views/login.ts`).
 - Administração de usuários dentro do shell (`src/views/admin-users.ts`), visível apenas para `Admin`:
-  criar, editar, desativar, excluir e redefinir senha; perfil (`Admin`/`Operator`/`Viewer`) e áreas liberadas por usuário.
+  criar, editar, desativar, excluir e redefinir senha; perfil (`Admin`/`Operator`/`Viewer`), áreas liberadas e projeto.
+- Ao criar/editar um usuário, o shell espelha o registro em **Gerenciamento de Membros**: no cloud grava na coleção
+  `members` da API local (`src/local-api.ts`) e no Docker usa o json-server de membros (`:3002`).
+- No Docker, a Administração usa o **Keycloak Admin API** (via proxy do shell em `/kc-admin` e `/kc-token`):
+  o usuário é criado no realm `atividadengx` com senha válida e papel, e o membro é criado no json-server.
 - A sidebar filtra os micro frontends conforme os acessos do usuário.
 - Usuário inicial: **admin@apicenter** / **admin123**.
 - Como é front-only, usuários e dados vivem no navegador e a autorização é cosmética (projeto de estudos).

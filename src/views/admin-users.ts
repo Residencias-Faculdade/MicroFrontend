@@ -1,16 +1,23 @@
 import {
   ALL_SECTIONS,
   SECTION_LABELS,
-  createUser,
-  deleteUser,
-  listUsers,
-  updateUser,
   type Role,
   type Section,
-  type Session,
-  type StoredUser,
-  type UserInput,
 } from '../auth';
+import {
+  createDirectoryUser,
+  deleteDirectoryUser,
+  listDirectoryUsers,
+  listProjectOptions,
+  updateDirectoryUser,
+  type DirectoryInput,
+  type DirectoryUser,
+} from '../user-directory';
+
+export interface AdminUsersOptions {
+  currentUserEmail: string;
+  onChange: () => void;
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -42,7 +49,7 @@ function sectionChecks(sections: Section[], disabled: boolean): string {
   ).join('');
 }
 
-function sectionsLabel(user: StoredUser): string {
+function sectionsLabel(user: DirectoryUser): string {
   if (user.role === 'Admin') {
     return 'todos';
   }
@@ -52,12 +59,9 @@ function sectionsLabel(user: StoredUser): string {
   return user.sections.map((section) => SECTION_LABELS[section]).join(', ');
 }
 
-export function renderAdminUsers(
-  host: HTMLElement,
-  session: Session,
-  onChange: () => void,
-): void {
+export function renderAdminUsers(host: HTMLElement, options: AdminUsersOptions): void {
   let editingId: string | null = null;
+  let editingEmail = '';
 
   host.innerHTML = `
     <section class="admin-view-inner">
@@ -88,6 +92,10 @@ export function renderAdminUsers(
             <label class="admin-field">
               <span>Perfil</span>
               <select id="au-role">${roleOptions('Viewer')}</select>
+            </label>
+            <label class="admin-field">
+              <span>Projeto</span>
+              <select id="au-project"><option value="">Selecione um projeto</option></select>
             </label>
           </div>
 
@@ -137,12 +145,15 @@ export function renderAdminUsers(
   const emailInput = host.querySelector('#au-email') as HTMLInputElement;
   const passwordInput = host.querySelector('#au-password') as HTMLInputElement;
   const roleSelect = host.querySelector('#au-role') as HTMLSelectElement;
+  const projectSelect = host.querySelector('#au-project') as HTMLSelectElement;
   const sectionsHost = host.querySelector('#au-sections') as HTMLDivElement;
   const activeInput = host.querySelector('#au-active') as HTMLInputElement;
   const submitBtn = host.querySelector('#au-submit') as HTMLButtonElement;
   const cancelBtn = host.querySelector('#au-cancel') as HTMLButtonElement;
   const feedback = host.querySelector('#au-feedback') as HTMLParagraphElement;
   const rows = host.querySelector('#au-rows') as HTMLTableSectionElement;
+
+  let cachedUsers: DirectoryUser[] = [];
 
   function currentSections(): Section[] {
     return Array.from(host.querySelectorAll<HTMLInputElement>('.au-section'))
@@ -158,9 +169,28 @@ export function renderAdminUsers(
     );
   }
 
-  function paintRows(): void {
-    const users = listUsers();
-    rows.innerHTML = users
+  async function loadProjects(): Promise<void> {
+    const projects = await listProjectOptions();
+    projectSelect.innerHTML = [
+      '<option value="">Selecione um projeto</option>',
+      ...projects.map(
+        (project) =>
+          `<option value="${escapeHtml(String(project.id))}">${escapeHtml(project.nome)}</option>`,
+      ),
+    ].join('');
+  }
+
+  async function paintRows(): Promise<void> {
+    try {
+      cachedUsers = await listDirectoryUsers();
+    } catch (error) {
+      setFeedback(
+        error instanceof Error ? error.message : 'Falha ao carregar usuários.',
+        'error',
+      );
+      return;
+    }
+    rows.innerHTML = cachedUsers
       .map(
         (user) => `
           <tr>
@@ -175,8 +205,7 @@ export function renderAdminUsers(
             </td>
             <td class="admin-col-actions">
               <button class="link-btn" data-action="edit" data-id="${user.id}">Editar</button>
-              <button class="link-btn danger" data-action="delete" data-id="${user.id}"
-                ${user.id === session.userId ? 'disabled' : ''}>Excluir</button>
+              <button class="link-btn danger" data-action="delete" data-id="${user.id}">Excluir</button>
             </td>
           </tr>
         `,
@@ -191,8 +220,10 @@ export function renderAdminUsers(
 
   function resetForm(): void {
     editingId = null;
+    editingEmail = '';
     form.reset();
     roleSelect.value = 'Viewer';
+    projectSelect.value = '';
     activeInput.checked = true;
     sectionsHost.innerHTML = sectionChecks(ALL_SECTIONS, false);
     passwordInput.value = '';
@@ -203,16 +234,18 @@ export function renderAdminUsers(
   }
 
   function startEdit(id: string): void {
-    const user = listUsers().find((item) => item.id === id);
+    const user = cachedUsers.find((item) => item.id === id);
     if (!user) {
       return;
     }
     editingId = id;
+    editingEmail = user.email;
     nameInput.value = user.name;
     emailInput.value = user.email;
     passwordInput.value = '';
     passwordInput.placeholder = 'Nova senha (opcional)';
     roleSelect.value = user.role;
+    projectSelect.value = user.projectId != null ? String(user.projectId) : '';
     activeInput.checked = user.active;
     sectionsHost.innerHTML = sectionChecks(
       user.role === 'Admin' ? ALL_SECTIONS : user.sections,
@@ -225,7 +258,8 @@ export function renderAdminUsers(
     nameInput.focus();
   }
 
-  function collect(): UserInput {
+  function collect(): DirectoryInput {
+    const projectId = Number(projectSelect.value);
     return {
       name: nameInput.value,
       email: emailInput.value,
@@ -233,6 +267,7 @@ export function renderAdminUsers(
       role: roleSelect.value as Role,
       sections: currentSections(),
       active: activeInput.checked,
+      projectId: Number.isFinite(projectId) && projectSelect.value !== '' ? projectId : undefined,
     };
   }
 
@@ -247,13 +282,20 @@ export function renderAdminUsers(
     event.preventDefault();
     submitBtn.disabled = true;
     const input = collect();
-    const action = editingId ? updateUser(editingId, input) : createUser(input);
+    const editing = editingId;
+    const previousEmail = editingEmail;
+    const action = editing
+      ? updateDirectoryUser(editing, input, previousEmail)
+      : createDirectoryUser(input);
     action
-      .then(() => {
-        setFeedback(editingId ? 'Usuário atualizado.' : 'Usuário criado.', 'ok');
+      .then(async () => {
+        setFeedback(editing ? 'Usuário atualizado.' : 'Usuário criado.', 'ok');
+        if (input.projectId != null) {
+          localStorage.setItem('selectedProjectId', String(input.projectId));
+        }
         resetForm();
-        paintRows();
-        onChange();
+        await paintRows();
+        options.onChange();
       })
       .catch((error: unknown) => {
         setFeedback(error instanceof Error ? error.message : 'Falha ao salvar usuário.', 'error');
@@ -277,19 +319,21 @@ export function renderAdminUsers(
       return;
     }
     if (target.dataset.action === 'delete') {
-      const user = listUsers().find((item) => item.id === id);
+      const user = cachedUsers.find((item) => item.id === id);
       if (user && window.confirm(`Excluir o usuário "${user.name}"?`)) {
-        try {
-          deleteUser(id, session.userId);
-          setFeedback('Usuário excluído.', 'ok');
-          paintRows();
-          onChange();
-        } catch (error) {
-          setFeedback(error instanceof Error ? error.message : 'Falha ao excluir.', 'error');
-        }
+        deleteDirectoryUser(user, options.currentUserEmail)
+          .then(async () => {
+            setFeedback('Usuário excluído.', 'ok');
+            await paintRows();
+            options.onChange();
+          })
+          .catch((error: unknown) => {
+            setFeedback(error instanceof Error ? error.message : 'Falha ao excluir.', 'error');
+          });
       }
     }
   });
 
-  paintRows();
+  void loadProjects();
+  void paintRows();
 }

@@ -169,6 +169,21 @@ const COLLECTIONS: Record<string, CollectionConfig> = {
   backends: { path: 'v1/backends', seed: backendsSeed, numericId: true },
 };
 
+export function listMockProjects(): Array<{ id: string; nome: string }> {
+  return readRows('projetos').map((row) => ({
+    id: String(row['id']),
+    nome: String(row['nome'] ?? ''),
+  }));
+}
+
+export function listMockRows(collection: string): Row[] {
+  return readRows(collection);
+}
+
+export function saveMockRows(collection: string, rows: Row[]): void {
+  writeRows(collection, rows);
+}
+
 function storeKey(collection: string): string {
   return `${STORAGE_PREFIX}${collection}`;
 }

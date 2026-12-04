@@ -12,6 +12,8 @@ export default defineConfig({
       '/mfe/tags': { target: 'http://localhost:4203', changeOrigin: true, rewrite: (path) => path.replace(/^\/mfe\/tags/, '') },
       '/mfe/posts': { target: 'http://localhost:4204', changeOrigin: true, rewrite: (path) => path.replace(/^\/mfe\/posts/, '') },
       '/mfe/gateway': { target: 'http://localhost:4205', changeOrigin: true, rewrite: (path) => path.replace(/^\/mfe\/gateway/, '') },
+      '/kc-admin': { target: 'http://localhost:8080', changeOrigin: true, rewrite: (path) => path.replace(/^\/kc-admin/, '/admin') },
+      '/kc-token': { target: 'http://localhost:8080', changeOrigin: true, rewrite: (path) => path.replace(/^\/kc-token/, '') },
     },
   },
   preview: {
@@ -22,6 +24,8 @@ export default defineConfig({
       '/mfe/tags': { target: 'http://localhost:4203', changeOrigin: true, rewrite: (path) => path.replace(/^\/mfe\/tags/, '') },
       '/mfe/posts': { target: 'http://localhost:4204', changeOrigin: true, rewrite: (path) => path.replace(/^\/mfe\/posts/, '') },
       '/mfe/gateway': { target: 'http://localhost:4205', changeOrigin: true, rewrite: (path) => path.replace(/^\/mfe\/gateway/, '') },
+      '/kc-admin': { target: 'http://localhost:8080', changeOrigin: true, rewrite: (path) => path.replace(/^\/kc-admin/, '/admin') },
+      '/kc-token': { target: 'http://localhost:8080', changeOrigin: true, rewrite: (path) => path.replace(/^\/kc-token/, '') },
     },
   },
   build: { outDir: 'dist' },
