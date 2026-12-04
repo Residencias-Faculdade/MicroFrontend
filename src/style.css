@@ -424,107 +424,152 @@ body {
   }
 }
 
-/* ===== Login (perfil cloud, visual no estilo Keycloak) ===== */
+/* ===== Login (mesmo visual do Keycloak) ===== */
 .login-root {
   position: fixed;
   inset: 0;
   z-index: 100;
+  display: grid;
   place-items: center;
-  padding: 24px;
-  background: radial-gradient(circle at 20% 20%, #1f2937 0%, #0b1120 55%, #020617 100%);
+  padding: 32px 16px;
+  overflow: auto;
+  background: #000 url('/keycloak-bg-darken.svg') no-repeat center center;
+  background-size: cover;
+  font-family: 'Red Hat Text', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
-.login-card {
+.kc-login {
   width: 100%;
-  max-width: 400px;
-  background: #fff;
-  border-radius: 14px;
-  padding: 32px 32px 26px;
-  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.45);
-}
-.login-brand {
+  max-width: 544px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  margin-bottom: 18px;
 }
-.login-logo {
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: #0b1120;
-}
-.login-brand small {
-  color: var(--color-muted);
-  font-size: 0.78rem;
-}
-.login-card h2 {
-  margin: 0 0 18px;
-  font-size: 1.15rem;
+.kc-realm {
+  margin: 0 0 48px;
   text-align: center;
-  color: #0b1120;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  font-size: 29px;
+  font-weight: 400;
+  color: #fff;
 }
-.login-field {
+.kc-card {
+  background: #fff;
+  border-top: 4px solid #0066cc;
+  box-shadow: 0 16px 32px rgba(3, 3, 3, 0.16), 0 0 8px rgba(3, 3, 3, 0.1);
+}
+.kc-card-head {
+  padding: 40px 48px 8px;
+}
+#kc-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 500;
+  color: #151515;
+}
+.kc-form {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 14px;
-  font-size: 0.85rem;
-  color: #374151;
+  padding: 8px 48px 0;
 }
-.login-field input {
-  height: 40px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  padding: 0 12px;
-  font-size: 0.92rem;
+.kc-label {
+  margin: 16px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #151515;
+}
+.kc-input {
+  height: 36px;
+  padding: 6px 8px;
+  border: 1px solid #d2d2d2;
+  border-bottom: 2px solid #0066cc;
+  border-radius: 0;
+  background: #fff;
+  color: #151515;
+  font-size: 16px;
   outline: none;
 }
-.login-field input:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+.kc-input:focus {
+  border-color: #0066cc;
+  box-shadow: 0 0 0 1px #0066cc inset;
 }
-.login-row {
+.kc-password {
+  display: flex;
+}
+.kc-password .kc-input {
+  flex: 1;
+  min-width: 0;
+}
+.kc-eye {
+  width: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #d2d2d2;
+  border-bottom: 2px solid #0066cc;
+  border-left: none;
+  border-radius: 0;
+  background: #fff;
+  color: #151515;
+  cursor: pointer;
+}
+.kc-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  gap: 12px;
+  margin: 16px 0 4px;
 }
-.login-check {
+.kc-check {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.83rem;
-  color: #374151;
+  gap: 8px;
+  font-size: 14px;
+  color: #151515;
 }
-.login-error {
-  min-height: 18px;
-  margin: 4px 0 10px;
-  font-size: 0.82rem;
-  color: var(--color-danger);
+.kc-link {
+  color: #0066cc;
+  font-size: 14px;
+  text-decoration: none;
 }
-.login-submit {
-  width: 100%;
-  height: 42px;
+.kc-link:hover {
+  text-decoration: underline;
+}
+.kc-feedback {
+  min-height: 20px;
+  margin: 6px 0 12px;
+  font-size: 14px;
+  color: #c9190b;
+}
+.kc-feedback.info {
+  color: #0066cc;
+}
+.kc-submit {
+  height: 36px;
   border: none;
-  border-radius: 8px;
-  background: #1d4ed8;
+  border-radius: 3px;
+  background: #0066cc;
   color: #fff;
-  font-size: 0.95rem;
-  font-weight: 600;
+  font-size: 16px;
   cursor: pointer;
 }
-.login-submit:hover:not(:disabled) {
-  background: #1e40af;
+.kc-submit:hover:not(:disabled) {
+  background: #004080;
 }
-.login-submit:disabled {
+.kc-submit:disabled {
   opacity: 0.7;
   cursor: progress;
 }
-.login-hint {
-  margin: 18px 0 0;
+.kc-divider {
+  border-top: 1px solid #d2d2d2;
+  margin: 24px 48px 0;
+}
+.kc-footer {
+  padding: 16px 48px 28px;
   text-align: center;
-  font-size: 0.76rem;
-  color: var(--color-muted);
+  font-size: 14px;
+  color: #151515;
+}
+.kc-muted {
+  color: #6a6e73;
 }
 
 /* ===== Administração de usuários ===== */
