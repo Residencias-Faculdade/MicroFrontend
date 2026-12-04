@@ -2,6 +2,8 @@ import { login, type Session } from '../auth';
 
 let mounted = false;
 
+const EMAIL_DRAFT_KEY = 'apicenter:draft:login-email';
+
 const EYE_OPEN =
   '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF =
@@ -68,6 +70,22 @@ export function showLogin(onSuccess: (session: Session) => void): void {
   root.style.display = 'grid';
   errorEl.textContent = '';
   errorEl.className = 'kc-feedback';
+
+  try {
+    email.value = localStorage.getItem(EMAIL_DRAFT_KEY) ?? '';
+  } catch {
+    email.value = '';
+  }
+  if (!email.dataset.draftBound) {
+    email.dataset.draftBound = 'true';
+    email.addEventListener('input', () => {
+      try {
+        localStorage.setItem(EMAIL_DRAFT_KEY, email.value);
+      } catch {
+        void 0;
+      }
+    });
+  }
 
   if (!form.dataset.bound) {
     form.dataset.bound = 'true';
