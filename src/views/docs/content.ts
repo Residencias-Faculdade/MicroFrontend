@@ -229,10 +229,9 @@ const HERO = `
     <p class="docs-eyebrow">Documentação técnica · v1.0 · SEFAZ-SE</p>
     <h1>Arquitetura do API Center.</h1>
     <p class="docs-lead">
-      Uma plataforma que cresce por adição, não por acoplamento: App Shell centralizado,
-      Web Components padronizados e backends de domínio isolados. O desenho sustenta seis novos
-      squads por semestre, salas separadas de Frontend, Backend e Fullstack e implantação
-      independente por módulo — sem transações distribuídas e sem monolito compartilhado.
+      Documentação técnica do API Center: App Shell central, Web Components padronizados e
+      backends isolados por domínio. Abaixo estão as decisões registradas, como cada uma foi
+      implementada e onde o projeto ainda diverge das ADRs.
     </p>
     <div class="docs-badges">
       <span class="docs-pill accent"><span class="dot"></span>ADR 001–003 aceitos</span>

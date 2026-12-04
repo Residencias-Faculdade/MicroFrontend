@@ -7,6 +7,7 @@ export type DocsHandle = {
   open: () => void;
   close: () => void;
   isOpen: () => boolean;
+  focusSearch: () => void;
 };
 
 const ICON_BOOK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>`;
@@ -29,6 +30,21 @@ function groupsOf(): Array<{ group: string; items: typeof DOC_SECTIONS }> {
     map.get(section.group)!.push(section);
   }
   return order.map((group) => ({ group, items: map.get(group)! }));
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function highlight(text: string, term: string): string {
+  if (!term) return escapeHtml(text);
+  const index = text.toLowerCase().indexOf(term);
+  if (index < 0) return escapeHtml(text);
+  return `${escapeHtml(text.slice(0, index))}<mark>${escapeHtml(text.slice(index, index + term.length))}</mark>${escapeHtml(text.slice(index + term.length))}`;
 }
 
 export function createDocsView(root: HTMLElement): DocsHandle {
@@ -89,6 +105,7 @@ export function createDocsView(root: HTMLElement): DocsHandle {
       <label class="dx-search">
         ${ICON_SEARCH}
         <input type="search" placeholder="Buscar na documentação" aria-label="Buscar na documentação" data-doc-filter />
+        <button type="button" class="dx-search-clear" data-doc-clear aria-label="Limpar busca" title="Limpar busca" hidden>${ICON_CLOSE}</button>
         <span class="dx-kbd">Ctrl K</span>
       </label>
       <div class="dx-actions">
@@ -107,6 +124,7 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     <div class="dx-body">
       <aside class="dx-side" aria-label="Navegação da documentação">
         <nav class="dx-nav-card">${nav}</nav>
+        <p class="dx-search-status" data-nav-status aria-live="polite" hidden></p>
         <p class="dx-nav-empty" data-nav-empty>Nenhuma seção encontrada.</p>
         <div class="dx-cta">
           <span class="dx-cta-icon">${ICON_PLAY}</span>
@@ -180,8 +198,14 @@ export function createDocsView(root: HTMLElement): DocsHandle {
   const prevBtn = root.querySelector<HTMLButtonElement>('[data-slide-action="prev"]')!;
   const nextBtn = root.querySelector<HTMLButtonElement>('[data-slide-action="next"]')!;
   const filterInput = root.querySelector<HTMLInputElement>('[data-doc-filter]')!;
+  const filterClear = root.querySelector<HTMLButtonElement>('[data-doc-clear]')!;
+  const navStatus = root.querySelector<HTMLElement>('[data-nav-status]')!;
   const navEmpty = root.querySelector<HTMLElement>('[data-nav-empty]')!;
   const navBlocks = Array.from(root.querySelectorAll<HTMLElement>('[data-nav-group]'));
+
+  navLinks.forEach((link) => {
+    link.dataset.label = link.textContent?.trim() ?? '';
+  });
   const pagerPrev = root.querySelector<HTMLButtonElement>('[data-pager="prev"]')!;
   const pagerNext = root.querySelector<HTMLButtonElement>('[data-pager="next"]')!;
   const pagerPrevLabel = root.querySelector<HTMLElement>('[data-pager-label="prev"]')!;
@@ -308,16 +332,26 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     for (const block of navBlocks) {
       let blockVisible = 0;
       block.querySelectorAll<HTMLButtonElement>('.dx-nav-link').forEach((link) => {
-        const match = link.textContent?.toLowerCase().includes(term) ?? false;
-        link.hidden = !match;
+        const label = link.dataset.label ?? '';
+        const match = term === '' || label.toLowerCase().includes(term);
+        link.classList.toggle('is-filtered', !match);
+        link.setAttribute('aria-hidden', String(!match));
+        link.innerHTML = highlight(label, term);
         if (match) {
           blockVisible += 1;
           visible += 1;
         }
       });
-      block.hidden = blockVisible === 0;
+      block.classList.toggle('is-filtered', blockVisible === 0);
     }
-    navEmpty.classList.toggle('visible', visible === 0);
+    filterClear.hidden = term === '';
+    navStatus.hidden = term === '' || visible === 0;
+    navStatus.textContent = visible === 1 ? '1 seção encontrada' : `${visible} seções encontradas`;
+    navEmpty.classList.toggle('visible', visible === 0 && term !== '');
+  }
+
+  function visibleNavLinks(): HTMLButtonElement[] {
+    return navLinks.filter((link) => !link.classList.contains('is-filtered'));
   }
 
   modeButtons.forEach((button) => {
@@ -361,6 +395,47 @@ export function createDocsView(root: HTMLElement): DocsHandle {
   });
 
   filterInput.addEventListener('input', () => filterNav(filterInput.value));
+
+  filterClear.addEventListener('click', () => {
+    filterInput.value = '';
+    filterNav('');
+    filterInput.focus();
+  });
+
+  filterInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      if (filterInput.value) {
+        event.preventDefault();
+        filterInput.value = '';
+        filterNav('');
+      } else {
+        filterInput.blur();
+      }
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'Enter') {
+      const first = visibleNavLinks()[0];
+      if (!first) return;
+      event.preventDefault();
+      if (event.key === 'Enter') {
+        first.click();
+      } else {
+        first.focus();
+      }
+    }
+  });
+
+  navLinks.forEach((link) => {
+    link.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      const list = visibleNavLinks();
+      const position = list.indexOf(link);
+      if (position < 0) return;
+      event.preventDefault();
+      const next = list[position + (event.key === 'ArrowDown' ? 1 : -1)];
+      next?.focus();
+    });
+  });
 
   prevBtn.addEventListener('click', () => moveSlide(-1));
   nextBtn.addEventListener('click', () => moveSlide(1));
@@ -450,6 +525,10 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     },
     isOpen(): boolean {
       return opened;
+    },
+    focusSearch(): void {
+      filterInput.focus();
+      filterInput.select();
     },
   };
 }

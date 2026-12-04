@@ -265,7 +265,12 @@ document.addEventListener('keydown', (ev) => {
   }
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
     ev.preventDefault();
-    if (appLayout.style.display !== 'none') openSearch();
+    if (appLayout.style.display === 'none') return;
+    if (activeTag === 'docs') {
+      docsHandle?.focusSearch();
+      return;
+    }
+    openSearch();
   }
 });
 
@@ -293,6 +298,26 @@ function addDocsButton(): void {
   sidebarNav.appendChild(button);
 }
 
+const docsHeaderSlot = document.getElementById('docsHeaderSlot') as HTMLDivElement;
+let docsBar: HTMLElement | null = null;
+
+function mountDocsHeader(): void {
+  docsBar = docsView.querySelector<HTMLElement>('.dx-bar');
+  if (docsBar && docsBar.parentElement !== docsHeaderSlot) {
+    docsHeaderSlot.appendChild(docsBar);
+  }
+  siteHeader.classList.add('docs-active');
+  document.body.classList.add('docs-active');
+}
+
+function unmountDocsHeader(): void {
+  if (docsBar && docsBar.parentElement === docsHeaderSlot) {
+    docsView.prepend(docsBar);
+  }
+  siteHeader.classList.remove('docs-active');
+  document.body.classList.remove('docs-active');
+}
+
 function openDocs(): void {
   activeTag = 'docs';
   adminView.style.display = 'none';
@@ -306,6 +331,7 @@ function openDocs(): void {
   if (!docsHandle) {
     docsHandle = createDocsView(docsView);
   }
+  mountDocsHeader();
   docsHandle.open();
 }
 
@@ -323,6 +349,7 @@ function openAdmin(identity: { name: string; email: string }): void {
   activeTag = 'admin-users';
   docsView.style.display = 'none';
   appLayout.classList.remove('docs-open');
+  unmountDocsHeader();
   docsHandle?.close();
   document
     .querySelectorAll<HTMLButtonElement>('.sidebar-btn')
@@ -451,6 +478,7 @@ async function selectMicrofrontend(tag: string): Promise<void> {
   adminView.style.display = 'none';
   docsView.style.display = 'none';
   appLayout.classList.remove('docs-open');
+  unmountDocsHeader();
   docsHandle?.close();
   container.style.display = '';
 
