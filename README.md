@@ -37,7 +37,12 @@ npm run dev
 # portas host (docker-compose.yml:7,24,43)
 SHELL_PORT=3000
 POSTS_CRUD_PORT=4200
+TAGS_PORT=4203
+POSTS_PORT=4204
+GATEWAY_PORT=4205
+GATEWAY_API_PORT=4000
 KEYCLOAK_PORT=8080
+TAGS_API_PORT=1083
 
 # Keycloak runtime (compose) e build-time (Vite precisa VITE_*)
 KEYCLOAK_URL=http://localhost:8080
@@ -61,7 +66,11 @@ VITE_KEYCLOAK_CLIENT_ID=frontend
 
 ```json
 [
-  { "tag": "posts-crud", "title": "Posts CRUD (primeiro-projeto)", "url": "http://localhost:4200/main.js" }
+  { "tag": "member-manager", "title": "Members CRUD", "url": "/mfe/members/main.js" },
+  { "tag": "mfe-project-list", "title": "Projects CRUD", "url": "/mfe/projects/main.js" },
+  { "tag": "mfe-crud-tags", "title": "Tags CRUD", "url": "/mfe/tags/main.js" },
+  { "tag": "apicenter-gateway-list", "title": "API Gateway", "url": "/mfe/gateway/main.js" },
+  { "tag": "posts-crud", "title": "Posts + Laboratório", "url": "/mfe/posts/main.js" }
 ]
 ```
 

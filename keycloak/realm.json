@@ -11,8 +11,14 @@
   "bruteForceProtected": false,
   "roles": {
     "realm": [
-      { "name": "admin", "description": "Administrador da aplicacao" },
-      { "name": "user", "description": "Usuario comum" }
+      {
+        "name": "admin",
+        "description": "Administrador da aplicacao"
+      },
+      {
+        "name": "user",
+        "description": "Usuario comum"
+      }
     ]
   },
   "clients": [
@@ -34,9 +40,14 @@
         "https://micro-frontend-rho.vercel.app/*",
         "http://localhost:4201/*",
         "http://localhost:4202/*",
-        "http://localhost:8080/*"
+        "http://localhost:8080/*",
+        "http://localhost:4203/*",
+        "http://localhost:4204/*",
+        "http://localhost:4205/*"
       ],
-      "webOrigins": ["*"],
+      "webOrigins": [
+        "*"
+      ],
       "protocol": "openid-connect",
       "attributes": {
         "pkce.code.challenge.method": "S256"
@@ -57,9 +68,14 @@
           "temporary": false
         }
       ],
-      "realmRoles": ["admin", "user"],
+      "realmRoles": [
+        "admin",
+        "user"
+      ],
       "clientRoles": {
-        "realm-management": ["realm-admin"]
+        "realm-management": [
+          "realm-admin"
+        ]
       }
     }
   ]

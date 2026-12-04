@@ -12,6 +12,10 @@ services:
     depends_on:
       - member-manager
       - project-list
+      - crud-tags
+      - gateway-ui
+      - gateway-api
+      - posts-crud
       - keycloak
     restart: unless-stopped
 
@@ -35,10 +39,52 @@ services:
       - app-network
     restart: unless-stopped
 
+  crud-tags:
+    build:
+      context: ../apicenter-tags
+      dockerfile: Dockerfile
+    ports:
+      - "${TAGS_PORT:-4203}:80"
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  gateway-ui:
+    build:
+      context: ../apicenter-gateway/apicenter-gateway
+      dockerfile: Dockerfile
+    ports:
+      - "${GATEWAY_PORT:-4205}:80"
+    networks:
+      - app-network
+    depends_on:
+      - gateway-api
+    restart: unless-stopped
+
+  gateway-api:
+    build:
+      context: ../apicenter-gateway/mock-server
+      dockerfile: Dockerfile
+    ports:
+      - "${GATEWAY_API_PORT:-4000}:4000"
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  posts-crud:
+    build:
+      context: ../crud-angular
+      dockerfile: Dockerfile
+    ports:
+      - "${POSTS_PORT:-4204}:80"
+    networks:
+      - app-network
+    restart: unless-stopped
+
   json-server-members:
     image: clue/json-server
     volumes:
-      - ./db-members.json:/data/db.json:ro
+      - ./db-members.json:/data/db.json
     ports:
       - "${MEMBER_API_PORT:-3002}:80"
     networks:
@@ -51,6 +97,16 @@ services:
       - ../crud-project-list/mfe-project-list/db.json:/data/db.json:ro
     ports:
       - "${PROJECT_API_PORT:-1080}:80"
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  json-server-tags:
+    image: clue/json-server
+    volumes:
+      - ../apicenter-tags/db.json:/data/db.json
+    ports:
+      - "${TAGS_API_PORT:-1083}:80"
     networks:
       - app-network
     restart: unless-stopped
