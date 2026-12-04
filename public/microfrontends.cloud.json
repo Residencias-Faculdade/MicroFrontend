@@ -1,0 +1,27 @@
+[
+  {
+    "tag": "member-manager",
+    "title": "Members CRUD",
+    "url": "https://crud-member-manager-coral.vercel.app/main.js"
+  },
+  {
+    "tag": "mfe-project-list",
+    "title": "Projects CRUD",
+    "url": "https://crud-project-list.vercel.app/main.js"
+  },
+  {
+    "tag": "mfe-crud-tags",
+    "title": "Tags CRUD",
+    "url": "https://apicenter-tags.vercel.app/main.js"
+  },
+  {
+    "tag": "apicenter-gateway-list",
+    "title": "API Gateway",
+    "url": "https://apicenter-gateway.vercel.app/main.js"
+  },
+  {
+    "tag": "posts-crud",
+    "title": "Posts + Laboratório",
+    "url": "https://crud-angular-pi.vercel.app/main.js"
+  }
+]

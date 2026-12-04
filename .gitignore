@@ -38,3 +38,7 @@ keycloak-data/
 # Backup temporario
 *.bak
 *.bak_retorne
+.vercel
+.env
+.env.local
+.env.*.local
