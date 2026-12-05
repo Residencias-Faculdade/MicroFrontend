@@ -704,6 +704,14 @@ export default function PaperCurlCarousel({
       )
     })
 
+    // A list change (e.g. importing PDF pages) rebuilds the textures in the
+    // same commit that may also change the active index. The index effect
+    // created a turn while `kick` was still the previous effect's no-op, so
+    // without this the fold would stay at rest and show the old sheet. Resume
+    // the frame loop once the new engine is in place; it draws when the
+    // textures arrive.
+    E.kick()
+
     return () => {
       disposed = true
       cancelAnimationFrame(raf)

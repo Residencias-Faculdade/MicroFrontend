@@ -2329,7 +2329,16 @@ body.docs-locked {
 }
 
 .presentation-body:fullscreen .pcc-rail {
-  border-top-color: var(--color-border, #d7d7cc);
+  /* In fullscreen the caption rail floats over the sheet instead of sitting in
+     a separate strip: fully transparent, no divider, so the slide is edge to
+     edge behind the counter and the arrows. */
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  background: transparent;
+  border-top-color: transparent;
 }
 
 .presentation-body:fullscreen .presentation-fs-exit,
@@ -2339,6 +2348,76 @@ body.docs-locked {
 
 .presentation-body:fullscreen::backdrop {
   background: #EDEEE9;
+}
+
+/* ------------------------------------------------ importar PDF */
+
+.presentation-import {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  transform: translateX(-50%);
+  padding: 9px 16px;
+  border: 1px solid #d7d7cc;
+  border-radius: 999px;
+  background: rgba(244, 244, 239, 0.95);
+  color: #1f1f1b;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  backdrop-filter: blur(6px);
+}
+
+.presentation-body:fullscreen .presentation-import {
+  bottom: 96px;
+}
+
+.presentation-spinner.small {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
+
+.presentation-import-error {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(680px, calc(100% - 32px));
+  transform: translateX(-50%);
+  padding: 10px 12px 10px 16px;
+  border: 1px solid #e0b4ae;
+  border-radius: 10px;
+  background: #fdf0ee;
+  color: #8a2c20;
+  font-size: 13px;
+  line-height: 1.4;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+}
+
+.presentation-import-dismiss {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.presentation-import-dismiss:hover {
+  background: rgba(138, 44, 32, 0.12);
 }
 
 @media (max-width: 720px) {
