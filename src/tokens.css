@@ -10,4 +10,9 @@
   --radius: 12px;
   --radius-sm: 8px;
   --font: system-ui, -apple-system, sans-serif;
+  /* Identidade SEFAZ-SE (referência: www.sefaz.se.gov.br) */
+  --sefaz-blue: #003680;
+  --sefaz-blue-deep: #002b67;
+  --sefaz-blue-tint: #eef3fa;
+  --sefaz-blue-line: #d7e2f0;
 }

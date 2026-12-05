@@ -3331,3 +3331,111 @@ body.docs-locked {
     padding: 60px 48px;
   }
 }
+
+/* ------------------------------------------------ identidade SEFAZ-SE (chrome da apresentação) */
+/* Apenas o cabeçalho e a régua inferior do modo apresentação (fora do
+   fullscreen). As folhas, os slides e o conteúdo não mudam. */
+
+.presentation-shell:not(.is-fullscreen) .presentation-top {
+  background: var(--sefaz-blue, #003680);
+  border-bottom-color: var(--sefaz-blue-deep, #002b67);
+  color: #fff;
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-brand {
+  color: #fff;
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-autoplay {
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-select {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-select option {
+  background: #fff;
+  color: #1f1f1b;
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-select:focus-visible,
+.presentation-shell:not(.is-fullscreen) .presentation-switch:focus-visible {
+  outline-color: #fff;
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-switch {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-switch[aria-checked="true"] {
+  border-color: #fff;
+  background: #fff;
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-switch[aria-checked="true"] .presentation-switch-thumb {
+  background: var(--sefaz-blue, #003680);
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-icon-btn {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-icon-btn:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-icon-btn:focus-visible {
+  outline-color: #fff;
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-add {
+  border-color: #fff;
+  background: #fff;
+  color: var(--sefaz-blue, #003680);
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-add:hover:not(:disabled) {
+  border-color: #e8eef7;
+  background: #e8eef7;
+  color: var(--sefaz-blue-deep, #002b67);
+}
+
+/* Régua inferior do carrossel (contador, título e setas) */
+
+.presentation-shell:not(.is-fullscreen) .pcc-rail {
+  border-top-color: var(--sefaz-blue-deep, #002b67);
+  background: var(--sefaz-blue, #003680);
+  color: #fff;
+}
+
+.presentation-shell:not(.is-fullscreen) .pcc-count {
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.presentation-shell:not(.is-fullscreen) .pcc-count b {
+  color: #fff;
+}
+
+.presentation-shell:not(.is-fullscreen) .pcc-sub {
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.presentation-shell:not(.is-fullscreen) .pcc-btn {
+  border-color: rgba(255, 255, 255, 0.38);
+  color: #fff;
+}
+
+.presentation-shell:not(.is-fullscreen) .pcc-btn:hover:not(:disabled) {
+  border-color: #fff;
+}
+
+.presentation-shell:not(.is-fullscreen) .pcc-btn:focus-visible {
+  outline-color: #fff;
+}

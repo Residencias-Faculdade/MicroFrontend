@@ -760,3 +760,51 @@ body {
   color: #9ca3af;
   cursor: not-allowed;
 }
+
+/* ------------------------------------------------- identidade SEFAZ-SE (chrome) */
+/* Só as barras estruturais: header principal e sidebar. A documentação e o
+   conteúdo continuam com o visual atual. */
+
+.site-header {
+  background: var(--sefaz-blue);
+  border-bottom-color: var(--sefaz-blue-deep);
+}
+
+.site-header:not(.docs-active) {
+  color: #fff;
+}
+
+.site-header:not(.docs-active) .header-title {
+  color: #fff;
+}
+
+.site-header:not(.docs-active) .icon-btn {
+  color: #fff;
+}
+
+.site-header:not(.docs-active) .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.site-header:not(.docs-active) .avatar {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.sidebar {
+  background: var(--sefaz-blue-tint);
+  border-right-color: var(--sefaz-blue-line);
+}
+
+.brand-text strong {
+  color: var(--sefaz-blue);
+}
+
+.sidebar-btn:hover {
+  background: #e2ebf6;
+}
+
+.sidebar-btn.active {
+  background: var(--sefaz-blue);
+  color: #fff;
+}
