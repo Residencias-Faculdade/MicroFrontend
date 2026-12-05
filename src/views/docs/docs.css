@@ -3235,6 +3235,33 @@ body.docs-locked {
   }
 }
 
+@media (max-width: 600px) {
+  .presentation-top {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .presentation-controls {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .presentation-icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .presentation-autoplay {
+    gap: 6px;
+    padding-right: 0;
+  }
+
+  .presentation-select {
+    height: 28px;
+  }
+}
+
 /* ------------------------------------------------ captura offscreen dos slides */
 
 .slides-capture {
@@ -3737,4 +3764,89 @@ html[data-docs-theme="dark"] .site-header.docs-active .avatar-btn:hover {
   background: rgba(255, 255, 255, 0.24);
   color: #fff;
   text-decoration: none;
+}
+
+/* ------------------------------------------------ apresentação em janela
+   Fora do fullscreen a apresentação é um quadro estático: o slide fica
+   centralizado num tabuleiro branco sobre o fundo neutro, sem o efeito de
+   papel. O fullscreen mantém o carrossel de papel, borda a borda. */
+
+.presentation-shell:not(.is-fullscreen) {
+  background: #ffffff;
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-body {
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 2.6vmin, 36px);
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.presentation-shell:not(.is-fullscreen) .presentation-body > .pcc-root {
+  width: min(100%, 1280px, calc((100vh - 180px) * 1.6));
+  width: min(100%, 1280px, calc((100dvh - 180px) * 1.6));
+  height: auto;
+  flex: 0 1 auto;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(31, 31, 27, 0.12),
+    0 26px 60px -30px rgba(31, 31, 27, 0.55);
+}
+
+.presentation-shell:not(.is-fullscreen) .pcc-stage {
+  flex: 0 0 auto;
+  aspect-ratio: 16 / 10;
+  background: #fff;
+  cursor: default;
+  touch-action: pan-y;
+}
+
+.presentation-shell:not(.is-fullscreen) .pcc-rail {
+  border-radius: 0 0 14px 14px;
+}
+
+.presentation-shell:not(.is-fullscreen) .pcc-static {
+  object-fit: contain;
+}
+
+@media (max-width: 720px) {
+  .presentation-shell:not(.is-fullscreen) .presentation-body {
+    padding: 10px;
+  }
+
+  .presentation-shell:not(.is-fullscreen) .presentation-body > .pcc-root {
+    border-radius: 10px;
+  }
+
+  .presentation-shell:not(.is-fullscreen) .pcc-rail {
+    border-radius: 0 0 10px 10px;
+  }
+}
+
+@media (max-height: 520px) {
+  .presentation-shell:not(.is-fullscreen) .presentation-body {
+    padding: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .presentation-controls {
+    gap: 4px;
+  }
+
+  .presentation-icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .presentation-autoplay {
+    gap: 4px;
+  }
+
+  .presentation-select {
+    padding: 0 2px;
+  }
 }

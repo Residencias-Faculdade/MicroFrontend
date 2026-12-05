@@ -474,8 +474,9 @@ export default function PresentationDeck({
           <>
             <PaperCurlCarousel
               items={deck}
-              height="100%"
-              paper="#EDEEE9"
+              height={fullscreen ? '100%' : 'auto'}
+              paper={fullscreen ? '#EDEEE9' : '#ffffff'}
+              effect={fullscreen}
               autoplay={autoplay}
               loop
               rail

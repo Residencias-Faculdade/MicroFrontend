@@ -63,6 +63,12 @@ export type PaperCurlCarouselProps = {
   className?: string
   /** Optional React node drawn inside the stage, above the sheet (hit areas). */
   stageOverlay?: React.ReactNode
+  /**
+   * Draw the paper-curl transition. When false, sheets change as plain images
+   * inside the stage; used for the windowed presentation, where the deck sits
+   * in a static board and only fullscreen keeps the paper effect.
+   */
+  effect?: boolean
 }
 
 type Vec = [number, number]
@@ -341,6 +347,7 @@ const CSS =
   ".pcc-canvas,.pcc-fallback{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none}" +
   ".pcc-canvas{transition:opacity 400ms ease}" +
   ".pcc-fallback{object-fit:cover}" +
+  ".pcc-static{object-fit:contain;background:#fff;animation:pcc-fade 240ms ease both}" +
   ".pcc-rail{display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px;flex-shrink:0;" +
   "padding:0 16px 0 24px;border-top:1px solid var(--color-border,#E4E4E4)}" +
   ".pcc-caption{display:flex;align-items:baseline;gap:20px;min-width:0;font-size:15px;line-height:20px}" +
@@ -350,7 +357,7 @@ const CSS =
   ".pcc-count{flex-shrink:0;width:56px;font-size:13px;letter-spacing:.04em;font-variant-numeric:tabular-nums;" +
   "color:var(--color-muted-foreground,#767676)}" +
   ".pcc-count b{font-weight:700;color:var(--color-foreground,#111111)}" +
-  ".pcc-title{flex-shrink:0;font-weight:700}" +
+  ".pcc-title{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:700}" +
   ".pcc-sub{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;" +
   "color:var(--color-muted-foreground,#6B6B6B)}" +
   ".pcc-controls{display:flex;gap:8px;flex-shrink:0}" +
@@ -373,7 +380,8 @@ const CSS =
   "@keyframes pcc-ring{to{stroke-dashoffset:0}}" +
   "@keyframes pcc-clock{from{opacity:0}to{opacity:0}}" +
   "@media (prefers-reduced-motion:reduce){.pcc-caption>*{animation-name:pcc-fade}}" +
-  "@media (max-width:560px){.pcc-sub{display:none}.pcc-rail{padding:0 12px 0 16px}}"
+  "@media (max-width:560px){.pcc-sub{display:none}.pcc-rail{height:52px;padding:0 10px 0 14px}.pcc-caption{gap:12px}}" +
+  "@media (max-width:480px){.pcc-title{display:none}}"
 
 type Turn = {
   /** 1 turns the current sheet away; -1 brings the previous one back over it. */
@@ -420,6 +428,7 @@ export default function PaperCurlCarousel({
   onIndexChange,
   className = "",
   stageOverlay,
+  effect = true,
 }: PaperCurlCarouselProps) {
   const n = items.length
   const rootRef = React.useRef<HTMLElement | null>(null)
@@ -484,8 +493,8 @@ export default function PaperCurlCarousel({
   // ---- engine ----------------------------------------------------------------
   // Plain mutable state shared by the frame loop and the pointer. It changes
   // every frame, so it lives here rather than in React.
-  const live = React.useRef({ reduced, loop, n, paper })
-  live.current = { reduced, loop, n, paper }
+  const live = React.useRef({ reduced, loop, n, paper, effect })
+  live.current = { reduced, loop, n, paper, effect }
   const engineRef = React.useRef({
     cur: active,
     turn: null as Turn | null,
@@ -527,6 +536,13 @@ export default function PaperCurlCarousel({
   React.useEffect(() => {
     if (previous.current === active) return
     previous.current = active
+    if (!live.current.effect) {
+      // Without the curl there is no turn to run; the plain image simply
+      // follows the active index.
+      E.cur = active
+      E.turn = null
+      return
+    }
     const t = E.turn
     if (t && landsOn(t) === active) {
       // A peek at this very sheet is already lifted: carry on from it.
@@ -560,6 +576,11 @@ export default function PaperCurlCarousel({
   const sources = items.map((i) => i.src).join("\n")
 
   React.useEffect(() => {
+    if (!effect) {
+      E.turn = null
+      setReady(true)
+      return
+    }
     const canvas = canvasRef.current
     if (!canvas || n === 0) return
     const gl =
@@ -747,7 +768,7 @@ export default function PaperCurlCarousel({
       if (program) gl.deleteProgram(program)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sources, generation, n])
+  }, [sources, generation, n, effect])
 
   // Repaint when the paper stock changes: the loop is idle at rest.
   React.useEffect(() => E.kick(), [paper, E])
@@ -792,7 +813,7 @@ export default function PaperCurlCarousel({
   }
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || !ready) return
+    if (e.button !== 0 || !ready || !effect) return
     setStopped(true)
     const r = e.currentTarget.getBoundingClientRect()
     const kind: 1 | -1 = e.clientX - r.left > r.width / 2 ? 1 : -1
@@ -833,7 +854,7 @@ export default function PaperCurlCarousel({
     const d = drag.current
     const t = E.turn
     if (!d || e.pointerId !== d.id || !t) {
-      if (!d && hoverable && !reduced && ready) {
+      if (!d && hoverable && !reduced && ready && effect) {
         const r = e.currentTarget.getBoundingClientRect()
         const x = (e.clientX - r.left) / r.width
         // A hover lifts a corner, not the whole edge: steeper than a drag's tilt,
@@ -942,8 +963,9 @@ export default function PaperCurlCarousel({
         className="pcc-stage"
         style={{ background: paper }}
         tabIndex={0}
-        aria-label="Slides. Drag a sheet or use the arrow keys to turn it."
+        aria-label={effect ? "Slides. Drag a sheet or use the arrow keys to turn it." : "Slides. Use the arrow keys to turn them."}
         data-holding={holding}
+        data-effect={effect}
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -954,7 +976,17 @@ export default function PaperCurlCarousel({
           if (!drag.current) peekTo(0, 0)
         }}
       >
-        {failed ? (
+        {!effect ? (
+          current ? (
+            <img
+              className="pcc-fallback pcc-static"
+              key={active}
+              src={current.src}
+              alt={current.alt ?? current.title ?? ""}
+              draggable={false}
+            />
+          ) : null
+        ) : failed ? (
           current ? (
             <img className="pcc-fallback" src={current.src} alt={current.alt ?? ""} draggable={false} />
           ) : null
