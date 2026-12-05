@@ -224,35 +224,22 @@ function svgPipeline(): string {
   </figure>`;
 }
 
-const HERO = `
-  <div class="docs-hero">
-    <p class="docs-eyebrow">Documentação técnica · v1.0 · SEFAZ-SE</p>
-    <h1>Arquitetura do API Center.</h1>
-    <p class="docs-lead">
+const INTRO = `
+  <header class="docs-intro">
+    <p class="docs-breadcrumb">Documentação</p>
+    <h1>Arquitetura do API Center</h1>
+    <p class="docs-intro-lead">
       Documentação técnica do API Center: App Shell central, Web Components padronizados e
       backends isolados por domínio. Abaixo estão as decisões registradas, como cada uma foi
       implementada e onde o projeto ainda diverge das ADRs.
     </p>
-    <div class="docs-badges">
-      <span class="docs-pill accent"><span class="dot"></span>ADR 001–003 aceitos</span>
-      <span class="docs-pill">5 módulos em operação</span>
-      <span class="docs-pill">Contract-First · OpenAPI</span>
-      <span class="docs-pill">Kubernetes local</span>
+    <p class="docs-intro-meta">v1.0 · SEFAZ-SE · ADRs 001–003</p>
+    <div class="docs-intro-actions">
+      <button type="button" data-doc-action="slides">Iniciar apresentação</button>
+      <button type="button" data-doc-action="goto" data-target="topologia">Ver topologia</button>
+      <button type="button" data-doc-action="goto" data-target="adr-001">Ler ADR 001</button>
     </div>
-    <div class="docs-actions">
-      <button type="button" class="doc-btn primary" data-doc-action="slides">
-        Iniciar apresentação
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-      </button>
-      <button type="button" class="doc-btn" data-doc-action="goto" data-target="topologia">Ver topologia</button>
-      <button type="button" class="doc-btn" data-doc-action="goto" data-target="adr-001">Ler ADR 001</button>
-    </div>
-    <div class="dx-hero-stats">
-      <div><strong>5</strong><span>módulos com deploy próprio</span></div>
-      <div><strong>3</strong><span>decisões arquiteturais registradas</span></div>
-      <div><strong>13</strong><span>slides prontos para apresentar</span></div>
-    </div>
-  </div>`;
+  </header>`;
 
 
 export const DOC_SECTIONS: DocSection[] = [
@@ -944,7 +931,7 @@ curl -s http://localhost:4000/v1/gateways/status</code></pre>
   },
 ];
 
-export const HERO_HTML = HERO;
+export const INTRO_HTML = INTRO;
 
 export const SLIDES: Slide[] = [
   {
@@ -954,7 +941,7 @@ export const SLIDES: Slide[] = [
     lead: 'App Shell centralizado, domínios verticais e contratos explícitos para sustentar seis squads por semestre sem monolito e sem SAGA.',
     html: `
       <div class="docs-badges">
-        <span class="docs-pill"><span class="dot"></span>ADR 001–003 aceitos</span>
+        <span class="docs-pill">ADR 001–003 aceitos</span>
         <span class="docs-pill">5 módulos em operação</span>
         <span class="docs-pill">Contract-First</span>
         <span class="docs-pill">Kubernetes local</span>

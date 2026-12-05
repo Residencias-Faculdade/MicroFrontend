@@ -1,7 +1,13 @@
 import './docs.css';
-import { DOC_SECTIONS, HERO_HTML, SLIDES } from './content';
+import { createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import PresentationDeck from '@/components/presentation/presentation-deck';
+import { captureSlides } from '@/components/presentation/slide-capture';
+import type { PaperCurlItem } from '@/components/ui/paper-curl-carousel';
+import { DOC_SECTIONS, INTRO_HTML, SLIDES } from './content';
 
 type DocsMode = 'doc' | 'slides';
+type DocsTheme = 'light' | 'dark';
 
 export type DocsHandle = {
   open: () => void;
@@ -12,12 +18,12 @@ export type DocsHandle = {
 
 const ICON_BOOK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>`;
 const ICON_PLAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m10 8 6 4-6 4Z"/></svg>`;
-const ICON_LEFT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`;
-const ICON_RIGHT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
-const ICON_EXPAND = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>`;
 const ICON_CLOSE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 const ICON_SEARCH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
 const ICON_CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
+const ICON_SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`;
+const ICON_MOON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+const ICON_COPY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
 
 function groupsOf(): Array<{ group: string; items: typeof DOC_SECTIONS }> {
   const order: string[] = [];
@@ -88,20 +94,8 @@ export function createDocsView(root: HTMLElement): DocsHandle {
       </section>`;
   }).join('');
 
-  const dots = SLIDES.map(
-    (slide, index) =>
-      `<button type="button" class="slide-dot" data-slide-to="${index}" aria-label="Slide ${index + 1}: ${slide.title}"></button>`,
-  ).join('');
-
   root.innerHTML = `
     <div class="dx-bar">
-      <div class="dx-brand">
-        <span class="dx-logo">AC</span>
-        <span class="dx-brand-text">
-          <strong>API Center</strong>
-          <small>Documentação técnica · SEFAZ-SE</small>
-        </span>
-      </div>
       <label class="dx-search">
         ${ICON_SEARCH}
         <input type="search" placeholder="Buscar na documentação" aria-label="Buscar na documentação" data-doc-filter />
@@ -117,7 +111,9 @@ export function createDocsView(root: HTMLElement): DocsHandle {
             ${ICON_PLAY}<span>Apresentação</span>
           </button>
         </div>
-        <span class="dx-version"><span class="dot"></span>v1.0</span>
+        <button type="button" class="docs-theme" data-doc-theme aria-pressed="false" title="Ativar tema escuro" aria-label="Alternar tema">
+          <span data-theme-icon>${ICON_MOON}</span>
+        </button>
       </div>
     </div>
 
@@ -126,27 +122,21 @@ export function createDocsView(root: HTMLElement): DocsHandle {
         <nav class="dx-nav-card">${nav}</nav>
         <p class="dx-search-status" data-nav-status aria-live="polite" hidden></p>
         <p class="dx-nav-empty" data-nav-empty>Nenhuma seção encontrada.</p>
-        <div class="dx-cta">
-          <span class="dx-cta-icon">${ICON_PLAY}</span>
-          <strong>Apresentação de arquitetura</strong>
-          <p>${SLIDES.length} slides, diagramas e decisões para levar à bancada.</p>
-          <button type="button" data-doc-action="slides">Iniciar ${ICON_RIGHT}</button>
-        </div>
       </aside>
 
       <main class="dx-main">
-        ${HERO_HTML}
+        ${INTRO_HTML}
         <div class="dx-sections" data-sections>${sections}</div>
-        <div class="dx-pager">
+        <nav class="dx-pager" aria-label="Navegação entre seções">
           <button type="button" class="prev" data-pager="prev">
-            <small>${ICON_LEFT} Anterior</small>
-            <strong data-pager-label="prev">—</strong>
+            <span class="dx-pager-dir">← Anterior</span>
+            <span class="dx-pager-title" data-pager-label="prev">—</span>
           </button>
           <button type="button" class="next" data-pager="next">
-            <small>Próximo ${ICON_RIGHT}</small>
-            <strong data-pager-label="next">—</strong>
+            <span class="dx-pager-dir">Próximo →</span>
+            <span class="dx-pager-title" data-pager-label="next">—</span>
           </button>
-        </div>
+        </nav>
         <div class="dx-footer">
           <span>API Center · arquitetura v1.0 · ADR 001–003</span>
           <span>SEFAZ-SE · documento vivo</span>
@@ -154,36 +144,13 @@ export function createDocsView(root: HTMLElement): DocsHandle {
       </main>
 
       <aside class="dx-toc" aria-label="Nesta página">
-        <div class="dx-toc-card">
-          <p class="dx-toc-title">Nesta página</p>
-          <nav class="doc-toc">${toc}</nav>
-        </div>
-        <div class="dx-meta-card">
-          <p>Estado do documento</p>
-          <div class="dx-meta-row"><span>ADRs aceitos</span><b>3</b></div>
-          <div class="dx-meta-row"><span>Seções</span><b>${DOC_SECTIONS.length}</b></div>
-          <div class="dx-meta-row"><span>Slides</span><b>${SLIDES.length}</b></div>
-          <div class="dx-meta-row"><span>Última revisão</span><b>2026-12</b></div>
-        </div>
+        <p class="dx-toc-title">Nesta página</p>
+        <nav class="doc-toc">${toc}</nav>
       </aside>
     </div>
 
     <div class="slides" data-slides hidden>
-      <div class="slides-top">
-        <div class="slides-brand"><span>AC</span> API Center · Arquitetura</div>
-        <span class="slides-counter" data-slide-counter>01 / ${String(SLIDES.length).padStart(2, '0')}</span>
-        <div class="slides-actions">
-          <button type="button" class="slide-icon-btn" data-slide-action="fullscreen" aria-label="Tela cheia" title="Tela cheia">${ICON_EXPAND}</button>
-          <button type="button" class="slide-icon-btn" data-slide-action="exit" aria-label="Voltar à documentação" title="Voltar à documentação">${ICON_CLOSE}</button>
-        </div>
-      </div>
-      <div class="slide-progress"><span data-slide-progress></span></div>
-      <div class="slide-stage">${slides}</div>
-      <div class="slides-bottom">
-        <button type="button" class="slide-nav-btn" data-slide-action="prev">${ICON_LEFT} Anterior</button>
-        <div class="slide-dots">${dots}</div>
-        <button type="button" class="slide-nav-btn" data-slide-action="next">Próximo ${ICON_RIGHT}</button>
-      </div>
+      <div class="presentation-host" data-presentation-host></div>
     </div>`;
 
   const modeButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('.docs-mode'));
@@ -191,12 +158,23 @@ export function createDocsView(root: HTMLElement): DocsHandle {
   const tocLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.doc-toc a'));
   const sectionEls = Array.from(root.querySelectorAll<HTMLElement>('[data-section]'));
   const slidesEl = root.querySelector<HTMLDivElement>('[data-slides]')!;
-  const slideEls = Array.from(root.querySelectorAll<HTMLElement>('.slide'));
-  const dotsEl = Array.from(root.querySelectorAll<HTMLButtonElement>('.slide-dot'));
-  const counterEl = root.querySelector<HTMLSpanElement>('[data-slide-counter]')!;
-  const progressEl = root.querySelector<HTMLSpanElement>('[data-slide-progress]')!;
-  const prevBtn = root.querySelector<HTMLButtonElement>('[data-slide-action="prev"]')!;
-  const nextBtn = root.querySelector<HTMLButtonElement>('[data-slide-action="next"]')!;
+  const deckHost = root.querySelector<HTMLDivElement>('[data-presentation-host]')!;
+
+  // Offscreen copy of the approved slide markup, used only as the source for
+  // html-to-image. It must be laid out (not display:none), hence the negative
+  // position, but never reaches the viewport.
+  const captureHost = document.createElement('div');
+  captureHost.className = 'slides-capture';
+  captureHost.setAttribute('aria-hidden', 'true');
+  captureHost.innerHTML = slides;
+  root.appendChild(captureHost);
+  const captureSheets = Array.from(captureHost.querySelectorAll<HTMLElement>('.slide'));
+  captureSheets.forEach((sheet, index) => {
+    sheet.dataset.captureIndex = String(index);
+    sheet.dataset.slideTitle = SLIDES[index]?.title ?? '';
+    sheet.dataset.slideKicker = SLIDES[index]?.kicker ?? '';
+  });
+
   const filterInput = root.querySelector<HTMLInputElement>('[data-doc-filter]')!;
   const filterClear = root.querySelector<HTMLButtonElement>('[data-doc-clear]')!;
   const navStatus = root.querySelector<HTMLElement>('[data-nav-status]')!;
@@ -210,13 +188,206 @@ export function createDocsView(root: HTMLElement): DocsHandle {
   const pagerNext = root.querySelector<HTMLButtonElement>('[data-pager="next"]')!;
   const pagerPrevLabel = root.querySelector<HTMLElement>('[data-pager-label="prev"]')!;
   const pagerNextLabel = root.querySelector<HTMLElement>('[data-pager-label="next"]')!;
+  const themeButton = root.querySelector<HTMLButtonElement>('[data-doc-theme]')!;
+  const themeIcon = root.querySelector<HTMLElement>('[data-theme-icon]')!;
+
+  const THEME_KEY = 'docs-theme';
+  let theme: DocsTheme = 'light';
+  try {
+    if (localStorage.getItem(THEME_KEY) === 'dark') theme = 'dark';
+  } catch {
+    void 0;
+  }
+
+  function applyTheme(next: DocsTheme, persist: boolean): void {
+    theme = next;
+    document.documentElement.dataset.docsTheme = next;
+    const dark = next === 'dark';
+    themeButton.setAttribute('aria-pressed', String(dark));
+    themeButton.title = dark ? 'Ativar tema claro' : 'Ativar tema escuro';
+    themeButton.setAttribute('aria-label', themeButton.title);
+    themeIcon.innerHTML = dark ? ICON_SUN : ICON_MOON;
+    if (persist) {
+      try {
+        localStorage.setItem(THEME_KEY, next);
+      } catch {
+        void 0;
+      }
+    }
+  }
+
+  function copyText(value: string): boolean {
+    try {
+      const area = document.createElement('textarea');
+      area.value = value;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function enhanceCodeBlocks(scope: HTMLElement): void {
+    scope.querySelectorAll<HTMLElement>('pre').forEach((pre) => {
+      if (pre.parentElement?.classList.contains('code-block')) return;
+      let title = pre.previousElementSibling as HTMLElement | null;
+      if (!title || !title.classList.contains('code-title')) {
+        title = document.createElement('div');
+        title.className = 'code-title';
+        title.textContent = 'bash';
+        pre.parentElement?.insertBefore(title, pre);
+      }
+      const block = document.createElement('div');
+      block.className = 'code-block';
+      title.parentElement?.insertBefore(block, title);
+      block.appendChild(title);
+      block.appendChild(pre);
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'code-copy';
+      button.title = 'Copiar código';
+      button.innerHTML = `${ICON_COPY}<span>Copiar</span>`;
+      button.addEventListener('click', () => {
+        const text = pre.textContent ?? '';
+        const done = (): void => {
+          button.classList.add('copied');
+          const label = button.querySelector('span');
+          if (label) label.textContent = 'Copiado';
+          window.setTimeout(() => {
+            button.classList.remove('copied');
+            if (label) label.textContent = 'Copiar';
+          }, 1600);
+        };
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(() => {
+            if (copyText(text)) done();
+          });
+        } else if (copyText(text)) {
+          done();
+        }
+      });
+      title.appendChild(button);
+    });
+  }
+
+  enhanceCodeBlocks(root);
+  applyTheme(theme, false);
+
+  themeButton.addEventListener('click', () => {
+    applyTheme(theme === 'dark' ? 'light' : 'dark', true);
+  });
 
   let mode: DocsMode = 'doc';
   let opened = false;
-  let slideIndex = 0;
   let savedScroll = 0;
   let scrollFrame = 0;
   let activeIndex = 0;
+
+  // Presentation state. The captured data URLs are cached across openings;
+  // the React root is unmounted on close so the carousel does not keep
+  // running in the background.
+  let deckRoot: Root | null = null;
+  let slideItems: PaperCurlItem[] | null = null;
+  let capturePromise: Promise<PaperCurlItem[]> | null = null;
+  let captureProgress: { done: number; total: number } | null = null;
+  let captureError: string | null = null;
+
+  function renderDeck(): void {
+    if (!deckRoot) return;
+    deckRoot.render(
+      createElement(PresentationDeck, {
+        items: slideItems ?? [],
+        onClose: closePresentation,
+        onRetry: () => startCapture(true),
+        loading: captureProgress,
+        error: captureError,
+      }),
+    );
+  }
+
+  function startCapture(force = false): void {
+    if (capturePromise) return;
+    if (slideItems && !force) {
+      renderDeck();
+      return;
+    }
+    if (force) slideItems = null;
+    captureError = null;
+    captureProgress = { done: 0, total: captureSheets.length };
+    renderDeck();
+    capturePromise = captureSlides(captureSheets, (done, total) => {
+      captureProgress = { done, total };
+      renderDeck();
+    })
+      .then((items) => {
+        slideItems = items;
+        captureProgress = null;
+        capturePromise = null;
+        renderDeck();
+        return items;
+      })
+      .catch((error: unknown) => {
+        captureProgress = null;
+        capturePromise = null;
+        captureError = error instanceof Error ? error.message : 'Falha ao capturar os slides.';
+        renderDeck();
+        return [] as PaperCurlItem[];
+      });
+  }
+
+  function syncModeButtons(): void {
+    modeButtons.forEach((button) => {
+      button.setAttribute('aria-selected', String(button.dataset.mode === mode));
+    });
+  }
+
+  function openPresentation(): void {
+    savedScroll = window.scrollY;
+    document.body.classList.add('docs-locked');
+    slidesEl.hidden = false;
+    mode = 'slides';
+    syncModeButtons();
+    if (!deckRoot) {
+      deckHost.innerHTML = '';
+      deckRoot = createRoot(deckHost);
+    }
+    renderDeck();
+    startCapture();
+  }
+
+  function closePresentation(): void {
+    if (mode !== 'slides') return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    }
+    if (deckRoot) {
+      deckRoot.unmount();
+      deckRoot = null;
+    }
+    deckHost.innerHTML = '';
+    slidesEl.hidden = true;
+    document.body.classList.remove('docs-locked');
+    mode = 'doc';
+    syncModeButtons();
+    window.scrollTo(0, savedScroll);
+    syncActiveSection();
+  }
+
+  function setMode(next: DocsMode): void {
+    if (next === mode) return;
+    if (next === 'slides') {
+      openPresentation();
+    } else {
+      closePresentation();
+    }
+  }
 
   function activeLink(target: string): void {
     for (const link of navLinks) {
@@ -281,49 +452,6 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     section.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
     activeLink(id);
     if (index >= 0) updatePager(index);
-  }
-
-  function renderSlide(): void {
-    slideEls.forEach((slide, index) => {
-      const active = index === slideIndex;
-      slide.classList.toggle('active', active);
-      slide.setAttribute('aria-hidden', String(!active));
-      if (active) slide.scrollTop = 0;
-    });
-    dotsEl.forEach((dot, index) => dot.classList.toggle('active', index === slideIndex));
-    counterEl.textContent = `${String(slideIndex + 1).padStart(2, '0')} / ${String(SLIDES.length).padStart(2, '0')}`;
-    progressEl.style.width = `${((slideIndex + 1) / SLIDES.length) * 100}%`;
-    prevBtn.disabled = slideIndex === 0;
-    nextBtn.disabled = slideIndex === SLIDES.length - 1;
-  }
-
-  function moveSlide(delta: number): void {
-    const next = Math.min(SLIDES.length - 1, Math.max(0, slideIndex + delta));
-    if (next === slideIndex) return;
-    slideIndex = next;
-    renderSlide();
-  }
-
-  function setMode(next: DocsMode): void {
-    if (next === mode) return;
-    if (next === 'slides') {
-      savedScroll = window.scrollY;
-      document.body.classList.add('docs-locked');
-      slidesEl.hidden = false;
-      mode = 'slides';
-      slideIndex = Math.min(slideIndex, SLIDES.length - 1);
-      renderSlide();
-      slidesEl.focus();
-    } else {
-      slidesEl.hidden = true;
-      document.body.classList.remove('docs-locked');
-      mode = 'doc';
-      window.scrollTo(0, savedScroll);
-      syncActiveSection();
-    }
-    modeButtons.forEach((button) => {
-      button.setAttribute('aria-selected', String(button.dataset.mode === mode));
-    });
   }
 
   function filterNav(query: string): void {
@@ -437,66 +565,6 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     });
   });
 
-  prevBtn.addEventListener('click', () => moveSlide(-1));
-  nextBtn.addEventListener('click', () => moveSlide(1));
-
-  dotsEl.forEach((dot) => {
-    dot.addEventListener('click', () => {
-      const target = Number(dot.dataset.slideTo);
-      if (Number.isFinite(target)) {
-        slideIndex = target;
-        renderSlide();
-      }
-    });
-  });
-
-  root.querySelectorAll<HTMLButtonElement>('[data-slide-action]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const action = button.dataset.slideAction;
-      if (action === 'prev') moveSlide(-1);
-      if (action === 'next') moveSlide(1);
-      if (action === 'exit') setMode('doc');
-      if (action === 'fullscreen') {
-        if (document.fullscreenElement) {
-          void document.exitFullscreen();
-        } else {
-          void slidesEl.requestFullscreen().catch(() => undefined);
-        }
-      }
-    });
-  });
-
-  document.addEventListener('keydown', (event) => {
-    if (!opened || mode !== 'slides') return;
-    const target = event.target as HTMLElement | null;
-    if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
-    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(event.key)) {
-      event.preventDefault();
-      moveSlide(1);
-      return;
-    }
-    if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(event.key)) {
-      event.preventDefault();
-      moveSlide(-1);
-      return;
-    }
-    if (event.key === 'Home') {
-      event.preventDefault();
-      slideIndex = 0;
-      renderSlide();
-      return;
-    }
-    if (event.key === 'End') {
-      event.preventDefault();
-      slideIndex = SLIDES.length - 1;
-      renderSlide();
-      return;
-    }
-    if (event.key === 'Escape' && !document.fullscreenElement) {
-      setMode('doc');
-    }
-  });
-
   return {
     open(): void {
       if (!opened) {
@@ -512,12 +580,7 @@ export function createDocsView(root: HTMLElement): DocsHandle {
       if (!opened) return;
       opened = false;
       if (mode === 'slides') {
-        slidesEl.hidden = true;
-        document.body.classList.remove('docs-locked');
-        mode = 'doc';
-        modeButtons.forEach((button) => {
-          button.setAttribute('aria-selected', String(button.dataset.mode === 'doc'));
-        });
+        closePresentation();
       }
       filterInput.value = '';
       filterNav('');
