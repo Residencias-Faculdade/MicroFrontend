@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import PaperCurlCarousel, { type PaperCurlItem } from '@/components/ui/paper-curl-carousel';
+import SlideEditor from '@/components/presentation/slide-editor';
+import SlideOrder from '@/components/presentation/slide-order';
 
 export type PresentationDeckProps = {
   items: PaperCurlItem[];
@@ -22,11 +24,11 @@ const STORAGE = {
 type Prefs = { auto: boolean; interval: Interval };
 
 /**
- * Imported PDF pages outlive an open/close of the deck (the React root is
- * unmounted on close), so they are cached at module scope and re-seeded on the
- * next mount. Captured slides already have their own cache in the docs view.
+ * The deck (captured slides plus anything imported, created or reordered)
+ * outlives an open/close of the presentation. The React root unmounts on
+ * close, so the working deck is kept at module scope and re-seeded next time.
  */
-let importedCache: PaperCurlItem[] = [];
+let deckCache: PaperCurlItem[] = [];
 
 function isInterval(value: number): value is Interval {
   return (INTERVALS as readonly number[]).includes(value);
@@ -74,6 +76,21 @@ const ICON_UPLOAD = (
   </svg>
 );
 
+const ICON_PLUS = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 5v14" />
+    <path d="M5 12h14" />
+  </svg>
+);
+
+const ICON_LAYERS = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m12 2 9 5-9 5-9-5 9-5Z" />
+    <path d="m3 12 9 5 9-5" />
+    <path d="m3 17 9 5 9-5" />
+  </svg>
+);
+
 export default function PresentationDeck({
   items,
   onClose,
@@ -83,18 +100,39 @@ export default function PresentationDeck({
 }: PresentationDeckProps) {
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const [index, setIndex] = useState(0);
+  const [deck, setDeck] = useState<PaperCurlItem[]>(() => deckCache);
   const [fullscreen, setFullscreen] = useState(false);
-  const [imported, setImported] = useState<PaperCurlItem[]>(() => importedCache);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [orderOpen, setOrderOpen] = useState(false);
+  const [playerOpen, setPlayerOpen] = useState(false);
   const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const seeded = useRef(deckCache.length > 0);
 
-  const deck = useMemo<PaperCurlItem[]>(() => [...items, ...imported], [items, imported]);
   const total = deck.length;
   const autoplay = prefs.auto && total > 1 ? prefs.interval : 0;
-  // The loader belongs to the initial capture; imported-only decks are ready.
-  const ready = items.length > 0;
+  const ready = total > 0;
+
+  const commitDeck = useCallback((next: PaperCurlItem[]): void => {
+    deckCache = next;
+    setDeck(next);
+  }, []);
+
+  // Seed from the captured slides the first time they arrive; afterwards the
+  // deck is owned here so import/create/reorder are not clobbered.
+  useEffect(() => {
+    if (!seeded.current && items.length > 0) {
+      seeded.current = true;
+      commitDeck(items);
+    }
+  }, [items, commitDeck]);
+
+  // Keep the active index inside the deck when it shrinks (e.g. re-import).
+  useEffect(() => {
+    setIndex((current) => Math.min(current, Math.max(0, total - 1)));
+  }, [total]);
 
   useEffect(() => {
     try {
@@ -113,6 +151,11 @@ export default function PresentationDeck({
     onChange();
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
+
+  // Leaving a sheet closes any video player it opened.
+  useEffect(() => {
+    setPlayerOpen(false);
+  }, [index]);
 
   const enterFullscreen = useCallback(() => {
     const el = bodyRef.current;
@@ -136,6 +179,15 @@ export default function PresentationDeck({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
+      if (editorOpen || orderOpen) return;
+      if (playerOpen) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          setPlayerOpen(false);
+        }
+        return;
+      }
       if (event.key === 'Escape' && !document.fullscreenElement) {
         event.preventDefault();
         onClose();
@@ -173,7 +225,7 @@ export default function PresentationDeck({
 
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [onClose, total]);
+  }, [onClose, total, editorOpen, orderOpen, playerOpen]);
 
   const toggleAuto = (): void => {
     setPrefs((current) => ({ ...current, auto: !current.auto }));
@@ -197,7 +249,6 @@ export default function PresentationDeck({
     event.currentTarget.value = '';
     if (files.length === 0) return;
 
-    const startIndex = items.length + imported.length;
     setImportError(null);
     setImporting({ done: 0, total: files.length });
 
@@ -205,36 +256,49 @@ export default function PresentationDeck({
       // pdf.js is heavy; load it only when a PDF is actually imported so the
       // main bundle stays light for everyone who never uses this.
       const { importPdfFile } = await import('@/components/presentation/pdf-import');
-      const added: PaperCurlItem[] = [];
-      for (let fileIndex = 0; fileIndex < files.length; fileIndex += 1) {
-        const file = files[fileIndex]!;
-        const pages = await importPdfFile(file, (done, totalPages) => {
-          // Report per file; the aggregate stays meaningful for a single PDF.
+      const pages: PaperCurlItem[] = [];
+      for (const file of files) {
+        const itemsFromFile = await importPdfFile(file, (done, totalPages) => {
           setImporting({ done, total: totalPages });
         });
-        added.push(...pages);
+        pages.push(...itemsFromFile);
       }
-      if (added.length === 0) {
+      if (pages.length === 0) {
         setImportError('Nenhuma página encontrada no PDF.');
         return;
       }
-      setImported((current) => {
-        const merged = [...current, ...added];
-        importedCache = merged;
-        return merged;
-      });
-      // Land on the first imported page so the result is visible at once.
-      setIndex(startIndex);
-    } catch (error: unknown) {
+      // Importing a PDF replaces the whole deck with its pages.
+      commitDeck(pages);
+      setIndex(0);
+    } catch (errorCaught: unknown) {
       setImportError(
-        error instanceof Error
-          ? `Não foi possível ler o PDF: ${error.message}`
+        errorCaught instanceof Error
+          ? `Não foi possível ler o PDF: ${errorCaught.message}`
           : 'Não foi possível ler o PDF.',
       );
     } finally {
       setImporting(null);
     }
   };
+
+  const handleSaveSlide = (item: PaperCurlItem): void => {
+    const next = [...deck, item];
+    commitDeck(next);
+    setIndex(next.length - 1);
+    setEditorOpen(false);
+  };
+
+  const handleReorder = (next: PaperCurlItem[]): void => {
+    const currentSrc = deck[index]?.src;
+    commitDeck(next);
+    if (currentSrc) {
+      const found = next.findIndex((entry) => entry.src === currentSrc);
+      if (found >= 0) setIndex(found);
+    }
+  };
+
+  const currentItem = deck[index];
+  const video = currentItem?.video;
 
   return (
     <div className={'presentation-shell' + (fullscreen ? ' is-fullscreen' : '')}>
@@ -274,10 +338,29 @@ export default function PresentationDeck({
           </div>
           <button
             type="button"
+            className="presentation-icon-btn presentation-add"
+            onClick={() => setEditorOpen(true)}
+            aria-label="Adicionar slide"
+            title="Adicionar slide"
+          >
+            {ICON_PLUS}
+          </button>
+          <button
+            type="button"
+            className="presentation-icon-btn"
+            onClick={() => setOrderOpen(true)}
+            aria-label="Organizar slides"
+            title="Organizar slides"
+            disabled={total < 2}
+          >
+            {ICON_LAYERS}
+          </button>
+          <button
+            type="button"
             className="presentation-icon-btn"
             onClick={pickPdf}
-            aria-label="Importar slide em PDF"
-            title="Importar slide em PDF"
+            aria-label="Importar apresentação em PDF"
+            title="Importar apresentação em PDF (substitui os slides)"
             disabled={importing !== null}
           >
             {ICON_UPLOAD}
@@ -313,7 +396,7 @@ export default function PresentationDeck({
       </header>
 
       <div className="presentation-body" ref={bodyRef}>
-        {error ? (
+        {error && !ready ? (
           <div className="presentation-error" role="alert">
             <h2>Não foi possível preparar a apresentação</h2>
             <p>{error}</p>
@@ -348,6 +431,20 @@ export default function PresentationDeck({
               index={index}
               onIndexChange={setIndex}
             />
+
+            {video ? (
+              <button
+                type="button"
+                className="presentation-play"
+                onClick={() => setPlayerOpen(true)}
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+                Assistir vídeo
+              </button>
+            ) : null}
+
             <button
               type="button"
               className="presentation-fs-exit"
@@ -384,6 +481,53 @@ export default function PresentationDeck({
           </div>
         ) : null}
       </div>
+
+      {playerOpen && video ? (
+        <div
+          className="presentation-player"
+          role="dialog"
+          aria-modal="true"
+          aria-label={currentItem?.title ?? 'Vídeo'}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPlayerOpen(false);
+          }}
+        >
+          <button
+            type="button"
+            className="presentation-player-close"
+            onClick={() => setPlayerOpen(false)}
+            aria-label="Fechar vídeo"
+            title="Fechar vídeo"
+          >
+            Fechar
+          </button>
+          <div className="presentation-player-frame">
+            {video.kind === 'video' ? (
+              <video src={video.src} controls autoPlay playsInline />
+            ) : (
+              <iframe
+                src={video.src}
+                title={currentItem?.title ?? 'Vídeo'}
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {editorOpen ? (
+        <SlideEditor onClose={() => setEditorOpen(false)} onSave={handleSaveSlide} />
+      ) : null}
+
+      {orderOpen ? (
+        <SlideOrder
+          items={deck}
+          onReorder={handleReorder}
+          onClose={() => setOrderOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

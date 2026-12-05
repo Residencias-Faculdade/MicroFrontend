@@ -1,0 +1,324 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  buildSlideMarkup,
+  captureDraft,
+  FONT_OPTIONS,
+  parseVideoUrl,
+  type SlideBlock,
+  type SlideDraft,
+} from '@/components/presentation/editor-capture';
+import type { PaperCurlItem } from '@/components/ui/paper-curl-carousel';
+
+export type SlideEditorProps = {
+  onClose: () => void;
+  onSave: (item: PaperCurlItem) => void;
+};
+
+let blockSeq = 0;
+const nextId = (): string => `blk-${Date.now().toString(36)}-${blockSeq++}`;
+
+const DEFAULT_TEXT: SlideBlock = {
+  id: '',
+  kind: 'text',
+  text: '',
+  font: FONT_OPTIONS[0].value,
+  size: 24,
+  color: '#1f1f1b',
+  align: 'left',
+  bold: false,
+  italic: false,
+};
+
+type MermaidLib = {
+  initialize: (config: Record<string, unknown>) => void;
+  render: (id: string, text: string) => Promise<{ svg: string }>;
+};
+
+let mermaidPromise: Promise<MermaidLib> | null = null;
+function loadMermaid(): Promise<MermaidLib> {
+  if (!mermaidPromise) {
+    mermaidPromise = import('mermaid').then((mod) => {
+      const mermaid = (mod.default ?? mod) as unknown as MermaidLib;
+      mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'loose', fontFamily: 'Inter, Arial, sans-serif' });
+      return mermaid;
+    });
+  }
+  return mermaidPromise;
+}
+
+let mermaidSeq = 0;
+
+export default function SlideEditor({ onClose, onSave }: SlideEditorProps) {
+  const [title, setTitle] = useState('');
+  const [subtitle, setSubtitle] = useState('');
+  const [blocks, setBlocks] = useState<SlideBlock[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [scale, setScale] = useState(0.4);
+
+  const previewRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = previewRef.current;
+    if (!el) return;
+    const update = (): void => setScale(Math.max(0.18, el.clientWidth / 1440));
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !saving) {
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [onClose, saving]);
+
+  const patchBlock = useCallback((id: string, patch: Partial<SlideBlock>): void => {
+    setBlocks((current) =>
+      current.map((block) => (block.id === id ? ({ ...block, ...patch } as SlideBlock) : block)),
+    );
+  }, []);
+
+  const addBlock = (kind: SlideBlock['kind']): void => {
+    if (kind === 'text') setBlocks((c) => [...c, { ...DEFAULT_TEXT, id: nextId() }]);
+    else if (kind === 'image') setBlocks((c) => [...c, { id: nextId(), kind: 'image', src: '', caption: '' }]);
+    else if (kind === 'video') setBlocks((c) => [...c, { id: nextId(), kind: 'video', url: '' }]);
+    else setBlocks((c) => [...c, { id: nextId(), kind: 'mermaid', code: '', svg: '' }]);
+  };
+
+  const removeBlock = (id: string): void => setBlocks((current) => current.filter((b) => b.id !== id));
+  const moveBlock = (id: string, delta: number): void => {
+    setBlocks((current) => {
+      const from = current.findIndex((b) => b.id === id);
+      const to = from + delta;
+      if (from < 0 || to < 0 || to >= current.length) return current;
+      const copy = [...current];
+      const [item] = copy.splice(from, 1);
+      copy.splice(to, 0, item!);
+      return copy;
+    });
+  };
+
+  const onImageFile = (block: Extract<SlideBlock, { kind: 'image' }>, file: File | undefined): void => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') patchBlock(block.id, { src: reader.result });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Mermaid: render on a short debounce so typing does not spawn a diagram per key.
+  useEffect(() => {
+    const mermaidBlocks = blocks.filter(
+      (b): b is Extract<SlideBlock, { kind: 'mermaid' }> => b.kind === 'mermaid' && b.code.trim().length > 0,
+    );
+    if (mermaidBlocks.length === 0) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const mermaid = await loadMermaid();
+        for (const block of mermaidBlocks) {
+          if (cancelled) return;
+          try {
+            const { svg } = await mermaid.render(`mmd-${block.id}-${mermaidSeq++}`, block.code);
+            if (!cancelled) patchBlock(block.id, { svg } as Partial<SlideBlock>);
+          } catch {
+            if (!cancelled) patchBlock(block.id, { svg: '' } as Partial<SlideBlock>);
+          }
+        }
+      } catch {
+        /* Mermaid failed to load; the block keeps its code and shows a hint. */
+      }
+    }, 500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocks.map((b) => (b.kind === 'mermaid' ? b.code : '')).join('\u0000')]);
+
+  const draft: SlideDraft = useMemo(() => ({ title, subtitle, blocks }), [title, subtitle, blocks]);
+  const previewHtml = useMemo(() => buildSlideMarkup(draft), [draft]);
+
+  const handleSave = async (): Promise<void> => {
+    if (saving) return;
+    if (!title.trim() && blocks.length === 0) {
+      setError('Adicione um título ou ao menos um bloco de conteúdo.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const item = await captureDraft(draft);
+      onSave(item);
+    } catch {
+      setError('Não foi possível gerar a imagem do slide. Tente novamente.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const renderBlock = (block: SlideBlock, index: number) => (
+    <div className="se-block" key={block.id}>
+      <div className="se-block-head">
+        <span className="se-block-kind">
+          {block.kind === 'text' ? 'Texto' : block.kind === 'image' ? 'Imagem' : block.kind === 'video' ? 'Vídeo' : 'Mermaid'}
+        </span>
+        <div className="se-block-tools">
+          <button type="button" onClick={() => moveBlock(block.id, -1)} disabled={index === 0} aria-label="Mover bloco para cima">↑</button>
+          <button type="button" onClick={() => moveBlock(block.id, 1)} disabled={index === blocks.length - 1} aria-label="Mover bloco para baixo">↓</button>
+          <button type="button" onClick={() => removeBlock(block.id)} aria-label="Remover bloco" className="se-remove">×</button>
+        </div>
+      </div>
+
+      {block.kind === 'text' ? (
+        <div className="se-fields">
+          <textarea
+            className="se-textarea"
+            rows={3}
+            value={block.text}
+            onChange={(e) => patchBlock(block.id, { text: e.currentTarget.value })}
+            placeholder="Escreva o texto do slide…"
+          />
+          <div className="se-row">
+            <label className="se-field">
+              <span>Fonte</span>
+              <select value={block.font} onChange={(e) => patchBlock(block.id, { font: e.currentTarget.value })}>
+                {FONT_OPTIONS.map((f) => (
+                  <option key={f.value} value={f.value}>{f.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="se-field se-field-sm">
+              <span>Tamanho</span>
+              <input type="number" min={12} max={64} value={block.size} onChange={(e) => patchBlock(block.id, { size: Number(e.currentTarget.value) || 20 })} />
+            </label>
+            <label className="se-field se-field-sm">
+              <span>Cor</span>
+              <input type="color" value={block.color} onChange={(e) => patchBlock(block.id, { color: e.currentTarget.value })} />
+            </label>
+            <label className="se-field se-field-sm">
+              <span>Alinhar</span>
+              <select value={block.align} onChange={(e) => patchBlock(block.id, { align: e.currentTarget.value as 'left' | 'center' | 'right' })}>
+                <option value="left">Esquerda</option>
+                <option value="center">Centro</option>
+                <option value="right">Direita</option>
+              </select>
+            </label>
+            <div className="se-toggles">
+              <button type="button" className={block.bold ? 'on' : ''} onClick={() => patchBlock(block.id, { bold: !block.bold })} aria-pressed={block.bold} aria-label="Negrito"><b>B</b></button>
+              <button type="button" className={block.italic ? 'on' : ''} onClick={() => patchBlock(block.id, { italic: !block.italic })} aria-pressed={block.italic} aria-label="Itálico"><i>I</i></button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {block.kind === 'image' ? (
+        <div className="se-fields">
+          <div className="se-image-pick">
+            <label className="se-upload">
+              Escolher imagem
+              <input type="file" accept="image/*" hidden onChange={(e) => onImageFile(block, e.currentTarget.files?.[0])} />
+            </label>
+            {block.src ? <img className="se-thumb" src={block.src} alt="" /> : <span className="se-hint">Nenhuma imagem escolhida.</span>}
+          </div>
+          <label className="se-field">
+            <span>Legenda (opcional)</span>
+            <input type="text" value={block.caption} onChange={(e) => patchBlock(block.id, { caption: e.currentTarget.value })} />
+          </label>
+        </div>
+      ) : null}
+
+      {block.kind === 'video' ? (
+        <div className="se-fields">
+          <label className="se-field">
+            <span>Link do vídeo (YouTube, Vimeo ou arquivo .mp4)</span>
+            <input type="url" value={block.url} onChange={(e) => patchBlock(block.id, { url: e.currentTarget.value })} placeholder="https://www.youtube.com/watch?v=…" />
+          </label>
+          <p className="se-hint">O vídeo toca de verdade durante a apresentação, sobre a folha deste slide.</p>
+        </div>
+      ) : null}
+
+      {block.kind === 'mermaid' ? (
+        <div className="se-fields">
+          <textarea
+            className="se-textarea se-code"
+            rows={6}
+            spellCheck={false}
+            value={block.code}
+            onChange={(e) => patchBlock(block.id, { code: e.currentTarget.value })}
+            placeholder={'flowchart LR\n  A[Início] --> B[Fim]'}
+          />
+          <p className="se-hint">Aceita sintaxe Mermaid: fluxogramas, sequência, ER (tabelas), classes, gantt, etc.</p>
+        </div>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <div className="se-modal" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
+      <div className="se-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Adicionar slide">
+        <header className="se-head">
+          <h2>Adicionar slide</h2>
+          <button type="button" className="se-close" onClick={onClose} disabled={saving} aria-label="Fechar">×</button>
+        </header>
+
+        <div className="se-main">
+          <div className="se-form">
+            <label className="se-field">
+              <span>Título</span>
+              <input type="text" value={title} onChange={(e) => setTitle(e.currentTarget.value)} placeholder="Título do slide" />
+            </label>
+            <label className="se-field">
+              <span>Subtítulo (opcional)</span>
+              <input type="text" value={subtitle} onChange={(e) => setSubtitle(e.currentTarget.value)} placeholder="Uma linha de apoio" />
+            </label>
+
+            <div className="se-add">
+              <span>Adicionar bloco:</span>
+              <button type="button" onClick={() => addBlock('text')}>+ Texto</button>
+              <button type="button" onClick={() => addBlock('image')}>+ Imagem</button>
+              <button type="button" onClick={() => addBlock('video')}>+ Vídeo</button>
+              <button type="button" onClick={() => addBlock('mermaid')}>+ Mermaid</button>
+            </div>
+
+            <div className="se-blocks">
+              {blocks.length === 0 ? <p className="se-empty">Nenhum bloco ainda. Use os botões acima.</p> : blocks.map(renderBlock)}
+            </div>
+          </div>
+
+          <div className="se-preview">
+            <span className="se-preview-label">Prévia</span>
+            <div className="se-preview-wrap" ref={previewRef}>
+              <div style={{ height: 900 * scale, overflow: 'hidden' }}>
+                <div
+                  className="se-preview-sheet"
+                  style={{ width: 1440, height: 900, transform: `scale(${scale})`, transformOrigin: 'top left' }}
+                  dangerouslySetInnerHTML={{ __html: previewHtml }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer className="se-foot">
+          {error ? <span className="se-error" role="alert">{error}</span> : <span />}
+          <div className="se-foot-actions">
+            <button type="button" className="se-btn ghost" onClick={onClose} disabled={saving}>Cancelar</button>
+            <button type="button" className="se-btn" onClick={handleSave} disabled={saving}>
+              {saving ? 'Gerando…' : 'Adicionar à apresentação'}
+            </button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}

@@ -23,6 +23,12 @@ export type PaperCurlItem = {
   title?: string
   caption?: string
   alt?: string
+  /**
+   * Optional live media to overlay when this sheet is active. The sheet image
+   * stays as the poster/transition; the overlay renders a real player (used by
+   * slides that embed a video by link, which a static texture cannot animate).
+   */
+  video?: { src: string; kind: 'iframe' | 'video' }
 }
 
 export type PaperCurlCarouselProps = {
