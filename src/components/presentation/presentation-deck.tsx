@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import PaperCurlCarousel, { type PaperCurlItem } from '@/components/ui/paper-curl-carousel';
 import SlideEditor from '@/components/presentation/slide-editor';
 import SlideOrder from '@/components/presentation/slide-order';
+
+const SlideCanvas = lazy(() => import('@/components/presentation/slide-canvas'));
 
 export type PresentationDeckProps = {
   items: PaperCurlItem[];
@@ -105,6 +107,7 @@ export default function PresentationDeck({
   const [editorOpen, setEditorOpen] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [playerOpen, setPlayerOpen] = useState(false);
+  const [canvasOpen, setCanvasOpen] = useState(false);
   const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -152,9 +155,10 @@ export default function PresentationDeck({
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
-  // Leaving a sheet closes any video player it opened.
+  // Leaving a sheet closes any video player or whiteboard it opened.
   useEffect(() => {
     setPlayerOpen(false);
+    setCanvasOpen(false);
   }, [index]);
 
   const enterFullscreen = useCallback(() => {
@@ -180,6 +184,13 @@ export default function PresentationDeck({
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (editorOpen || orderOpen) return;
+      if (canvasOpen) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          setCanvasOpen(false);
+        }
+        return;
+      }
       if (playerOpen) {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -225,7 +236,7 @@ export default function PresentationDeck({
 
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [onClose, total, editorOpen, orderOpen, playerOpen]);
+  }, [onClose, total, editorOpen, orderOpen, playerOpen, canvasOpen]);
 
   const toggleAuto = (): void => {
     setPrefs((current) => ({ ...current, auto: !current.auto }));
@@ -299,6 +310,7 @@ export default function PresentationDeck({
 
   const currentItem = deck[index];
   const video = currentItem?.video;
+  const diagrams = currentItem?.diagrams ?? [];
 
   return (
     <div className={'presentation-shell' + (fullscreen ? ' is-fullscreen' : '')}>
@@ -432,17 +444,34 @@ export default function PresentationDeck({
               onIndexChange={setIndex}
             />
 
-            {video ? (
-              <button
-                type="button"
-                className="presentation-play"
-                onClick={() => setPlayerOpen(true)}
-              >
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-                Assistir vídeo
-              </button>
+            {video || diagrams.length > 0 ? (
+              <div className="presentation-ctas">
+                {diagrams.length > 0 ? (
+                  <button
+                    type="button"
+                    className="presentation-cta presentation-cta-canvas"
+                    onClick={() => setCanvasOpen(true)}
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M3 3h18v18H3z" />
+                      <path d="M8 12h3M13 8h3M13 16h3M8 8h.01M8 16h.01" />
+                    </svg>
+                    Visualizar diagrama
+                  </button>
+                ) : null}
+                {video ? (
+                  <button
+                    type="button"
+                    className="presentation-cta"
+                    onClick={() => setPlayerOpen(true)}
+                  >
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                    Assistir vídeo
+                  </button>
+                ) : null}
+              </div>
             ) : null}
 
             <button
@@ -515,6 +544,16 @@ export default function PresentationDeck({
             )}
           </div>
         </div>
+      ) : null}
+
+      {canvasOpen && diagrams.length > 0 ? (
+        <Suspense fallback={null}>
+          <SlideCanvas
+            diagrams={diagrams}
+            title={currentItem?.title}
+            onClose={() => setCanvasOpen(false)}
+          />
+        </Suspense>
       ) : null}
 
       {editorOpen ? (

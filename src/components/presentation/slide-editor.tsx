@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildSlideMarkup,
   captureDraft,
@@ -8,6 +8,8 @@ import {
   type SlideDraft,
 } from '@/components/presentation/editor-capture';
 import type { PaperCurlItem } from '@/components/ui/paper-curl-carousel';
+
+const SlideCanvas = lazy(() => import('@/components/presentation/slide-canvas'));
 
 export type SlideEditorProps = {
   onClose: () => void;
@@ -55,6 +57,7 @@ export default function SlideEditor({ onClose, onSave }: SlideEditorProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scale, setScale] = useState(0.4);
+  const [canvas, setCanvas] = useState<{ svg: string; title?: string } | null>(null);
 
   const previewRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -71,14 +74,14 @@ export default function SlideEditor({ onClose, onSave }: SlideEditorProps) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !saving) {
+      if (event.key === 'Escape' && !saving && !canvas) {
         event.stopPropagation();
         onClose();
       }
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [onClose, saving]);
+  }, [onClose, saving, canvas]);
 
   const patchBlock = useCallback((id: string, patch: Partial<SlideBlock>): void => {
     setBlocks((current) =>
@@ -258,6 +261,15 @@ export default function SlideEditor({ onClose, onSave }: SlideEditorProps) {
             placeholder={'flowchart LR\n  A[Início] --> B[Fim]'}
           />
           <p className="se-hint">Aceita sintaxe Mermaid: fluxogramas, sequência, ER (tabelas), classes, gantt, etc.</p>
+          {block.svg ? (
+            <button
+              type="button"
+              className="se-canvas-btn"
+              onClick={() => setCanvas({ svg: block.svg, title: title.trim() || 'Diagrama' })}
+            >
+              Visualizar no quadro
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -319,6 +331,16 @@ export default function SlideEditor({ onClose, onSave }: SlideEditorProps) {
           </div>
         </footer>
       </div>
+
+      {canvas ? (
+        <Suspense fallback={null}>
+          <SlideCanvas
+            diagrams={[canvas]}
+            title={canvas.title}
+            onClose={() => setCanvas(null)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

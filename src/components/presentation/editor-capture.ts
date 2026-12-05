@@ -188,12 +188,22 @@ export async function captureDraft(draft: SlideDraft): Promise<PaperCurlItem> {
       (block): block is Extract<SlideBlock, { kind: 'text' }> => block.kind === 'text',
     );
 
+    // Keep the original SVG (not the rasterised sheet) so the whiteboard can
+    // zoom in without blurring the diagram.
+    const diagrams = draft.blocks
+      .filter(
+        (block): block is Extract<SlideBlock, { kind: 'mermaid' }> =>
+          block.kind === 'mermaid' && block.svg.trim().length > 0,
+      )
+      .map((block) => ({ svg: block.svg, title: draft.title.trim() || undefined }));
+
     return {
       src,
       title,
       caption: draft.subtitle.trim() || firstText?.text.trim().slice(0, 80) || 'Slide criado',
       alt: title,
       video: embed ?? undefined,
+      diagrams: diagrams.length > 0 ? diagrams : undefined,
     };
   } finally {
     host.remove();

@@ -29,6 +29,12 @@ export type PaperCurlItem = {
    * slides that embed a video by link, which a static texture cannot animate).
    */
   video?: { src: string; kind: 'iframe' | 'video' }
+  /**
+   * Mermaid diagrams rendered from this slide's code. They are kept as SVG so
+   * the presentation can open a full whiteboard where the diagram can be
+   * zoomed and panned without the pixelation of the captured sheet.
+   */
+  diagrams?: { svg: string; title?: string }[]
 }
 
 export type PaperCurlCarouselProps = {

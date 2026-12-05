@@ -2423,13 +2423,20 @@ body.docs-locked {
   background: rgba(138, 44, 32, 0.12);
 }
 
-/* ------------------------------------------------ vídeo em slide criado */
+/* ------------------------------------------------ ações do slide (vídeo/quadro) */
 
-.presentation-play {
+.presentation-ctas {
   position: absolute;
   right: 20px;
   bottom: 84px;
   z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.presentation-cta {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -2446,16 +2453,27 @@ body.docs-locked {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
 }
 
-.presentation-play:hover {
+.presentation-cta:hover {
   background: #000;
 }
 
-.presentation-play svg {
+.presentation-cta svg {
   width: 18px;
   height: 18px;
 }
 
-.presentation-body:fullscreen .presentation-play {
+.presentation-cta-canvas {
+  background: #ffffff;
+  color: #1f1f1b;
+  border: 1px solid rgba(31, 31, 27, 0.2);
+}
+
+.presentation-cta-canvas:hover {
+  background: #ecece4;
+  color: #000;
+}
+
+.presentation-body:fullscreen .presentation-ctas {
   bottom: 92px;
 }
 
@@ -3120,3 +3138,196 @@ body.docs-locked {
   color: #8a8a80;
 }
 
+
+/* ------------------------------------------------ quadro de diagramas (canvas) */
+
+.mc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: #ecece4;
+  color: #1f1f1b;
+}
+
+.mc-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 54px;
+  padding: 0 16px 0 20px;
+  border-bottom: 1px solid #d9d9cf;
+  background: rgba(247, 247, 242, 0.94);
+  backdrop-filter: blur(8px);
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.mc-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mc-badge {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #1f1f1b;
+  color: #f7f7f2;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mc-hint {
+  overflow: hidden;
+  font-size: 12px;
+  color: #8a8a80;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mc-tools {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.mc-tools button {
+  height: 34px;
+  min-width: 34px;
+  padding: 0 10px;
+  border: 1px solid #d0d0c5;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f1f1b;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.mc-tools button:hover {
+  background: #e6e6de;
+}
+
+.mc-scale {
+  min-width: 52px;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #55554d;
+}
+
+.mc-tools .mc-fit {
+  font-size: 13px;
+}
+
+.mc-tools .mc-close {
+  border-color: #1f1f1b;
+  background: #1f1f1b;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mc-tools .mc-close:hover {
+  background: #000;
+}
+
+.mc-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  cursor: grab;
+  background-color: #f4f4ef;
+  background-image: radial-gradient(#c7c7bb 1.1px, transparent 1.1px);
+  background-size: 24px 24px;
+}
+
+.mc-viewport:active {
+  cursor: grabbing;
+}
+
+.mc-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 56px;
+  padding: 100px 120px;
+}
+
+.mc-diagram {
+  width: 1280px;
+  max-width: 1280px;
+  margin: 0;
+  padding: 56px 64px;
+  border: 1px solid #e0e0d6;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(20, 20, 18, 0.12);
+}
+
+.mc-diagram-label {
+  margin: 0 0 22px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8a8a80;
+}
+
+.mc-diagram-svg {
+  display: flex;
+  justify-content: center;
+}
+
+.mc-diagram-svg svg {
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+.se-canvas-btn {
+  align-self: flex-start;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #1f1f1b;
+  border-radius: 7px;
+  background: #fff;
+  color: #1f1f1b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.se-canvas-btn:hover {
+  background: #1f1f1b;
+  color: #fff;
+}
+
+@media (max-width: 720px) {
+  .mc-hint {
+    display: none;
+  }
+
+  .mc-diagram {
+    width: 900px;
+    max-width: 900px;
+    padding: 32px;
+  }
+
+  .mc-board {
+    gap: 40px;
+    padding: 60px 48px;
+  }
+}
