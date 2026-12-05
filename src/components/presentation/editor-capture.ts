@@ -1,6 +1,24 @@
 import { toJpeg } from 'html-to-image';
 import type { PaperCurlItem } from '@/components/ui/paper-curl-carousel';
 
+/** Optional "architecture card" cover for large diagrams/images. */
+export type SlideCard = {
+  enabled: boolean;
+  title: string;
+  hint: string;
+  color: string;
+};
+
+export const DEFAULT_CARD: SlideCard = {
+  enabled: true,
+  title: 'Arquitetura do sistema',
+  hint: 'Clique para visualizar',
+  color: '#003680',
+};
+
+/** Ready-made cover colours shown in the editor. */
+export const CARD_COLORS = ['#003680', '#1351b4', '#0f766e', '#6d28d9', '#b45309', '#1f1f1b'] as const;
+
 /** One content block inside an edited slide. */
 export type SlideBlock =
   | {
@@ -14,9 +32,9 @@ export type SlideBlock =
       bold: boolean;
       italic: boolean;
     }
-  | { id: string; kind: 'image'; src: string; caption: string }
+  | { id: string; kind: 'image'; src: string; caption: string; card?: SlideCard }
   | { id: string; kind: 'video'; url: string }
-  | { id: string; kind: 'mermaid'; code: string; svg: string };
+  | { id: string; kind: 'mermaid'; code: string; svg: string; card?: SlideCard };
 
 export type SlideDraft = {
   title: string;
@@ -26,6 +44,25 @@ export type SlideDraft = {
 
 export const CAPTURE_W = 1440;
 export const CAPTURE_H = 900;
+
+/** Deep copy so editing a saved slide never mutates the stored draft. */
+export function cloneSlideBlock(block: SlideBlock): SlideBlock {
+  if (block.kind === 'image' || block.kind === 'mermaid') {
+    return { ...block, card: block.card ? { ...block.card } : undefined };
+  }
+  return { ...block };
+}
+
+export function cloneSlideDraft(draft: SlideDraft): SlideDraft {
+  return {
+    title: draft.title,
+    subtitle: draft.subtitle,
+    blocks: draft.blocks.map(cloneSlideBlock),
+  };
+}
+
+let slideSeq = 0;
+const nextSlideId = (): string => `slide-${Date.now()}-${slideSeq++}`;
 
 /** Professional fonts offered in the editor (all system-available). */
 export const FONT_OPTIONS = [
@@ -143,7 +180,39 @@ function textBlockHtml(block: Extract<SlideBlock, { kind: 'text' }>): string {
   return `<p style="${style}">${escapeHtml(block.text)}</p>`;
 }
 
+const CARD_ICON = `<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>`;
+
+/** Square cover that stands in for a large diagram/image on the sheet. */
+function cardBlockHtml(card: SlideCard): string {
+  const merged: SlideCard = { ...DEFAULT_CARD, ...card };
+  const style = [
+    'align-self:center',
+    'flex:0 0 auto',
+    'box-sizing:border-box',
+    'width:520px',
+    'height:520px',
+    'border-radius:36px',
+    'background:' + merged.color,
+    'color:#ffffff',
+    'display:flex',
+    'flex-direction:column',
+    'align-items:center',
+    'justify-content:center',
+    'text-align:center',
+    'padding:56px',
+    'gap:22px',
+    'margin:8px auto 0',
+    'box-shadow:0 22px 60px rgba(15,23,42,0.22)',
+  ].join(';');
+  const badge =
+    '<span style="display:inline-flex;align-items:center;justify-content:center;width:104px;height:104px;border-radius:26px;border:2px solid rgba(255,255,255,0.72);background:rgba(255,255,255,0.1)">' +
+    CARD_ICON +
+    '</span>';
+  return `<div data-card="1" style="${style}">${badge}<strong style="font-size:28px;line-height:1.15;font-weight:700;letter-spacing:-0.01em">${escapeHtml(merged.title)}</strong><span style="font-size:16px;line-height:1.4;opacity:0.78">${escapeHtml(merged.hint)}</span></div>`;
+}
+
 function imageBlockHtml(block: Extract<SlideBlock, { kind: 'image' }>): string {
+  if (block.card?.enabled) return cardBlockHtml(block.card);
   const caption = block.caption
     ? `<figcaption style="margin-top:8px;font-size:15px;color:#6a6a61;text-align:center">${escapeHtml(block.caption)}</figcaption>`
     : '';
@@ -174,6 +243,7 @@ function mermaidBlockHtml(block: Extract<SlideBlock, { kind: 'mermaid' }>): stri
   if (!block.svg) {
     return `<div style="padding:24px;border:1px dashed #d7d7cc;border-radius:10px;color:#8a8a80;font-size:15px">Diagrama vazio — cole um código Mermaid.</div>`;
   }
+  if (block.card?.enabled) return cardBlockHtml(block.card);
   return `<div style="display:flex;justify-content:center;align-items:center;max-height:560px;overflow:hidden">${block.svg}</div>`;
 }
 
@@ -235,21 +305,45 @@ export async function captureDraft(draft: SlideDraft): Promise<PaperCurlItem> {
     );
 
     // Keep the original SVG (not the rasterised sheet) so the whiteboard can
-    // zoom in without blurring the diagram.
-    const diagrams = draft.blocks
-      .filter(
-        (block): block is Extract<SlideBlock, { kind: 'mermaid' }> =>
-          block.kind === 'mermaid' && block.svg.trim().length > 0,
-      )
-      .map((block) => ({ svg: block.svg, title: draft.title.trim() || undefined }));
+    // zoom in without blurring the diagram. A card-based image is also handed
+    // to the whiteboard, because its sheet only shows the cover.
+    const diagrams: NonNullable<PaperCurlItem['diagrams']> = [];
+    for (const block of draft.blocks) {
+      if (block.kind === 'mermaid' && block.svg.trim().length > 0) {
+        diagrams.push({ svg: block.svg, title: block.card?.title || draft.title.trim() || undefined });
+      } else if (block.kind === 'image' && block.src && block.card?.enabled) {
+        diagrams.push({ src: block.src, title: block.card.title || draft.title.trim() || undefined });
+      }
+    }
+
+    // Where the card sits on the 1440x900 sheet, as percentages, so the deck
+    // can lay a transparent hit target over the same spot in the carousel.
+    let canvasSpot: PaperCurlItem['canvasSpot'];
+    const sheetEl = host.firstElementChild as HTMLElement | null;
+    const cardEl = sheetEl?.querySelector<HTMLElement>('[data-card="1"]');
+    if (sheetEl && cardEl) {
+      const sheetRect = sheetEl.getBoundingClientRect();
+      const cardRect = cardEl.getBoundingClientRect();
+      if (sheetRect.width > 0 && sheetRect.height > 0) {
+        canvasSpot = {
+          left: ((cardRect.left - sheetRect.left) / sheetRect.width) * 100,
+          top: ((cardRect.top - sheetRect.top) / sheetRect.height) * 100,
+          width: (cardRect.width / sheetRect.width) * 100,
+          height: (cardRect.height / sheetRect.height) * 100,
+        };
+      }
+    }
 
     return {
+      id: nextSlideId(),
       src,
       title,
       caption: draft.subtitle.trim() || firstText?.text.trim().slice(0, 80) || 'Slide criado',
       alt: title,
       video: embed ?? undefined,
       diagrams: diagrams.length > 0 ? diagrams : undefined,
+      canvasSpot,
+      draft: cloneSlideDraft(draft),
     };
   } finally {
     host.remove();

@@ -85,6 +85,13 @@ const ICON_PLUS = (
   </svg>
 );
 
+const ICON_PENCIL = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  </svg>
+);
+
 const ICON_LAYERS = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="m12 2 9 5-9 5-9-5 9-5Z" />
@@ -105,6 +112,7 @@ export default function PresentationDeck({
   const [deck, setDeck] = useState<PaperCurlItem[]>(() => deckCache);
   const [fullscreen, setFullscreen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [orderOpen, setOrderOpen] = useState(false);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [canvasOpen, setCanvasOpen] = useState(false);
@@ -292,11 +300,32 @@ export default function PresentationDeck({
     }
   };
 
+  const openAddSlide = (): void => {
+    setEditingIndex(null);
+    setEditorOpen(true);
+  };
+
+  const openEditSlide = (target: number): void => {
+    const item = deck[target];
+    if (!item?.draft) return;
+    setEditingIndex(target);
+    setEditorOpen(true);
+  };
+
   const handleSaveSlide = (item: PaperCurlItem): void => {
-    const next = [...deck, item];
-    commitDeck(next);
-    setIndex(next.length - 1);
+    if (editingIndex !== null && editingIndex >= 0 && editingIndex < deck.length) {
+      // Replace in place: editing must not grow the deck.
+      const next = [...deck];
+      next[editingIndex] = item;
+      commitDeck(next);
+      setIndex(editingIndex);
+    } else {
+      const next = [...deck, item];
+      commitDeck(next);
+      setIndex(next.length - 1);
+    }
     setEditorOpen(false);
+    setEditingIndex(null);
   };
 
   const handleReorder = (next: PaperCurlItem[]): void => {
@@ -351,11 +380,21 @@ export default function PresentationDeck({
           <button
             type="button"
             className="presentation-icon-btn presentation-add"
-            onClick={() => setEditorOpen(true)}
+            onClick={openAddSlide}
             aria-label="Adicionar slide"
             title="Adicionar slide"
           >
             {ICON_PLUS}
+          </button>
+          <button
+            type="button"
+            className="presentation-icon-btn"
+            onClick={() => openEditSlide(index)}
+            aria-label="Editar slide atual"
+            title="Editar slide atual"
+            disabled={!currentItem?.draft}
+          >
+            {ICON_PENCIL}
           </button>
           <button
             type="button"
@@ -442,6 +481,27 @@ export default function PresentationDeck({
               rail
               index={index}
               onIndexChange={setIndex}
+              stageOverlay={
+                currentItem?.canvasSpot && diagrams.length > 0 ? (
+                  <div className="presentation-card-layer">
+                    <button
+                      type="button"
+                      className="presentation-card-hit"
+                      style={{
+                        left: `${currentItem.canvasSpot.left}%`,
+                        top: `${currentItem.canvasSpot.top}%`,
+                        width: `${currentItem.canvasSpot.width}%`,
+                        height: `${currentItem.canvasSpot.height}%`,
+                      }}
+                      aria-label="Abrir arquitetura no quadro"
+                      title="Abrir arquitetura no quadro"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onPointerUp={(event) => event.stopPropagation()}
+                      onClick={() => setCanvasOpen(true)}
+                    />
+                  </div>
+                ) : undefined
+              }
             />
 
             {video || diagrams.length > 0 ? (
@@ -565,13 +625,24 @@ export default function PresentationDeck({
       ) : null}
 
       {editorOpen ? (
-        <SlideEditor onClose={() => setEditorOpen(false)} onSave={handleSaveSlide} />
+        <SlideEditor
+          initial={editingIndex !== null ? deck[editingIndex]?.draft : undefined}
+          onClose={() => {
+            setEditorOpen(false);
+            setEditingIndex(null);
+          }}
+          onSave={handleSaveSlide}
+        />
       ) : null}
 
       {orderOpen ? (
         <SlideOrder
           items={deck}
           onReorder={handleReorder}
+          onEdit={(target) => {
+            setOrderOpen(false);
+            openEditSlide(target);
+          }}
           onClose={() => setOrderOpen(false)}
         />
       ) : null}

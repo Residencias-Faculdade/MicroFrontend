@@ -6,8 +6,10 @@ import {
   useTransformComponent,
 } from 'react-zoom-pan-pinch';
 
+export type SlideCanvasDiagram = { svg: string; title?: string } | { src: string; title?: string };
+
 export type SlideCanvasProps = {
-  diagrams: { svg: string; title?: string }[];
+  diagrams: SlideCanvasDiagram[];
   title?: string;
   onClose: () => void;
 };
@@ -97,11 +99,15 @@ export default function SlideCanvas({ diagrams, title, onClose }: SlideCanvasPro
             {diagrams.map((diagram, index) => (
               <figure className="mc-diagram" key={index}>
                 {diagram.title ? <figcaption className="mc-diagram-label">{diagram.title}</figcaption> : null}
-                <div
-                  className="mc-diagram-svg"
-                  // The SVG was produced by Mermaid from the user's own code.
-                  dangerouslySetInnerHTML={{ __html: diagram.svg }}
-                />
+                {'src' in diagram ? (
+                  <img className="mc-diagram-img" src={diagram.src} alt={diagram.title ?? 'Imagem do slide'} />
+                ) : (
+                  <div
+                    className="mc-diagram-svg"
+                    // The SVG was produced by Mermaid from the user's own code.
+                    dangerouslySetInnerHTML={{ __html: diagram.svg }}
+                  />
+                )}
               </figure>
             ))}
           </div>

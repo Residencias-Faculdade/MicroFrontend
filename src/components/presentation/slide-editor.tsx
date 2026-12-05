@@ -2,9 +2,13 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   buildSlideMarkup,
   captureDraft,
+  CARD_COLORS,
+  cloneSlideDraft,
+  DEFAULT_CARD,
   FONT_OPTIONS,
   parseVideoUrl,
   type SlideBlock,
+  type SlideCard,
   type SlideDraft,
 } from '@/components/presentation/editor-capture';
 import type { PaperCurlItem } from '@/components/ui/paper-curl-carousel';
@@ -14,7 +18,38 @@ const SlideCanvas = lazy(() => import('@/components/presentation/slide-canvas'))
 export type SlideEditorProps = {
   onClose: () => void;
   onSave: (item: PaperCurlItem) => void;
+  /** When present the editor reopens this draft instead of starting empty. */
+  initial?: SlideDraft;
 };
+
+/** Sheet content width in px (1440 minus the 76px side padding twice). */
+const CONTENT_WIDTH = 1440 - 152;
+/** A diagram taller than this at content width becomes an architecture card. */
+const CARD_HEIGHT_THRESHOLD = 540;
+
+/** Projected height of an SVG at the sheet content width, or null. */
+function projectedSvgHeight(svg: string): number | null {
+  if (!svg.trim()) return null;
+  try {
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const root = doc.documentElement;
+    if (!root || root.nodeName.toLowerCase() !== 'svg') return null;
+    const viewBox = (root.getAttribute('viewBox') ?? '').trim().split(/\s+/).map(Number);
+    let width = 0;
+    let height = 0;
+    if (viewBox.length === 4 && viewBox[2]! > 0 && viewBox[3]! > 0) {
+      width = viewBox[2]!;
+      height = viewBox[3]!;
+    } else {
+      width = Number.parseFloat(root.getAttribute('width') ?? '');
+      height = Number.parseFloat(root.getAttribute('height') ?? '');
+    }
+    if (!(width > 0) || !(height > 0)) return null;
+    return (height / width) * CONTENT_WIDTH;
+  } catch {
+    return null;
+  }
+}
 
 let blockSeq = 0;
 const nextId = (): string => `blk-${Date.now().toString(36)}-${blockSeq++}`;
@@ -50,10 +85,12 @@ function loadMermaid(): Promise<MermaidLib> {
 
 let mermaidSeq = 0;
 
-export default function SlideEditor({ onClose, onSave }: SlideEditorProps) {
-  const [title, setTitle] = useState('');
-  const [subtitle, setSubtitle] = useState('');
-  const [blocks, setBlocks] = useState<SlideBlock[]>([]);
+export default function SlideEditor({ onClose, onSave, initial }: SlideEditorProps) {
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [subtitle, setSubtitle] = useState(initial?.subtitle ?? '');
+  const [blocks, setBlocks] = useState<SlideBlock[]>(() =>
+    initial ? cloneSlideDraft(initial).blocks : [],
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scale, setScale] = useState(0.4);
@@ -132,7 +169,15 @@ export default function SlideEditor({ onClose, onSave }: SlideEditorProps) {
           if (cancelled) return;
           try {
             const { svg } = await mermaid.render(`mmd-${block.id}-${mermaidSeq++}`, block.code);
-            if (!cancelled) patchBlock(block.id, { svg } as Partial<SlideBlock>);
+            if (cancelled) continue;
+            const patch: Partial<Extract<SlideBlock, { kind: 'mermaid' }>> = { svg };
+            // Large diagram and the user never touched the card choice: offer it
+            // as an architecture card automatically.
+            const projected = projectedSvgHeight(svg);
+            if (block.card === undefined && projected !== null && projected > CARD_HEIGHT_THRESHOLD) {
+              patch.card = { ...DEFAULT_CARD, enabled: true };
+            }
+            patchBlock(block.id, patch as Partial<SlideBlock>);
           } catch {
             if (!cancelled) patchBlock(block.id, { svg: '' } as Partial<SlideBlock>);
           }
@@ -167,6 +212,73 @@ export default function SlideEditor({ onClose, onSave }: SlideEditorProps) {
     } finally {
       setSaving(false);
     }
+  };
+
+  const renderCardFields = (
+    block: Extract<SlideBlock, { kind: 'image' } | { kind: 'mermaid' }>,
+  ) => {
+    const card: SlideCard = { ...DEFAULT_CARD, ...block.card };
+    const enabled = block.card?.enabled ?? false;
+    const setCard = (patch: Partial<SlideCard>): void => {
+      patchBlock(block.id, { card: { ...card, ...patch } } as Partial<SlideBlock>);
+    };
+    return (
+      <div className="se-card">
+        <label className="se-card-toggle">
+          <input
+            type="checkbox"
+            checked={enabled}
+            onChange={(e) => setCard({ enabled: e.currentTarget.checked })}
+          />
+          <span>Exibir como cartão</span>
+        </label>
+        {enabled ? (
+          <div className="se-card-fields">
+            <label className="se-field">
+              <span>Título do cartão</span>
+              <input
+                type="text"
+                value={card.title}
+                onChange={(e) => setCard({ title: e.currentTarget.value })}
+                placeholder={DEFAULT_CARD.title}
+              />
+            </label>
+            <label className="se-field">
+              <span>Texto de apoio</span>
+              <input
+                type="text"
+                value={card.hint}
+                onChange={(e) => setCard({ hint: e.currentTarget.value })}
+                placeholder={DEFAULT_CARD.hint}
+              />
+            </label>
+            <div className="se-field">
+              <span>Cor do cartão</span>
+              <div className="se-card-swatches">
+                {CARD_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    className={'se-card-swatch' + (card.color.toLowerCase() === color ? ' on' : '')}
+                    style={{ background: color }}
+                    onClick={() => setCard({ color })}
+                    aria-label={`Usar a cor ${color}`}
+                    aria-pressed={card.color.toLowerCase() === color}
+                  />
+                ))}
+                <input
+                  type="color"
+                  className="se-card-color"
+                  value={card.color}
+                  onChange={(e) => setCard({ color: e.currentTarget.value })}
+                  aria-label="Escolher outra cor"
+                />
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
   };
 
   const renderBlock = (block: SlideBlock, index: number) => (
@@ -237,6 +349,7 @@ export default function SlideEditor({ onClose, onSave }: SlideEditorProps) {
             <span>Legenda (opcional)</span>
             <input type="text" value={block.caption} onChange={(e) => patchBlock(block.id, { caption: e.currentTarget.value })} />
           </label>
+          {renderCardFields(block)}
         </div>
       ) : null}
 
@@ -261,6 +374,7 @@ export default function SlideEditor({ onClose, onSave }: SlideEditorProps) {
             placeholder={'flowchart LR\n  A[Início] --> B[Fim]'}
           />
           <p className="se-hint">Aceita sintaxe Mermaid: fluxogramas, sequência, ER (tabelas), classes, gantt, etc.</p>
+          {renderCardFields(block)}
           {block.svg ? (
             <button
               type="button"
@@ -277,9 +391,9 @@ export default function SlideEditor({ onClose, onSave }: SlideEditorProps) {
 
   return (
     <div className="se-modal" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
-      <div className="se-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Adicionar slide">
+      <div className="se-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-label={initial ? 'Editar slide' : 'Adicionar slide'}>
         <header className="se-head">
-          <h2>Adicionar slide</h2>
+          <h2>{initial ? 'Editar slide' : 'Adicionar slide'}</h2>
           <button type="button" className="se-close" onClick={onClose} disabled={saving} aria-label="Fechar">×</button>
         </header>
 
@@ -326,7 +440,7 @@ export default function SlideEditor({ onClose, onSave }: SlideEditorProps) {
           <div className="se-foot-actions">
             <button type="button" className="se-btn ghost" onClick={onClose} disabled={saving}>Cancelar</button>
             <button type="button" className="se-btn" onClick={handleSave} disabled={saving}>
-              {saving ? 'Gerando…' : 'Adicionar à apresentação'}
+              {saving ? 'Gerando…' : initial ? 'Salvar alterações' : 'Adicionar à apresentação'}
             </button>
           </div>
         </footer>

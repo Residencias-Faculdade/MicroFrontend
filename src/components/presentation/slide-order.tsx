@@ -4,6 +4,8 @@ import type { PaperCurlItem } from '@/components/ui/paper-curl-carousel';
 export type SlideOrderProps = {
   items: PaperCurlItem[];
   onReorder: (next: PaperCurlItem[]) => void;
+  /** Reopen a slide that was created in the editor, keeping its position. */
+  onEdit?: (index: number) => void;
   onClose: () => void;
 };
 
@@ -15,7 +17,7 @@ function reorder(list: PaperCurlItem[], from: number, to: number): PaperCurlItem
   return copy;
 }
 
-export default function SlideOrder({ items, onReorder, onClose }: SlideOrderProps) {
+export default function SlideOrder({ items, onReorder, onEdit, onClose }: SlideOrderProps) {
   const dragFrom = useRef<number | null>(null);
 
   useEffect(() => {
@@ -63,6 +65,9 @@ export default function SlideOrder({ items, onReorder, onClose }: SlideOrderProp
                 {item.video ? <span className="so-tag">vídeo</span> : null}
               </div>
               <div className="so-move">
+                {item.draft && onEdit ? (
+                  <button type="button" className="so-edit" onClick={() => onEdit(index)} aria-label="Editar slide">Editar</button>
+                ) : null}
                 <button type="button" onClick={() => onReorder(reorder(items, index, index - 1))} disabled={index === 0} aria-label="Mover para cima">↑</button>
                 <button type="button" onClick={() => onReorder(reorder(items, index, index + 1))} disabled={index === items.length - 1} aria-label="Mover para baixo">↓</button>
               </div>

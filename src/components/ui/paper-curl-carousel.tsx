@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import type { SlideDraft } from "@/components/presentation/editor-capture"
 
 /**
  * Paper Curl Carousel — every slide is a printed sheet. Drag its edge, click,
@@ -18,6 +19,8 @@ import * as React from "react"
  */
 
 export type PaperCurlItem = {
+  /** Stable slide id, used to keep an edit in the same deck position. */
+  id?: string
   /** Image URL. Must be CORS-enabled, same-origin or a data: URL to be curled. */
   src: string
   title?: string
@@ -30,11 +33,15 @@ export type PaperCurlItem = {
    */
   video?: { src: string; kind: 'iframe' | 'video' }
   /**
-   * Mermaid diagrams rendered from this slide's code. They are kept as SVG so
-   * the presentation can open a full whiteboard where the diagram can be
-   * zoomed and panned without the pixelation of the captured sheet.
+   * Mermaid diagrams (or card images) kept outside the sheet so the presentation
+   * can open a full whiteboard where they can be zoomed and panned without the
+   * pixelation of the captured sheet.
    */
-  diagrams?: { svg: string; title?: string }[]
+  diagrams?: ({ svg: string; title?: string } | { src: string; title?: string })[]
+  /** Percentage rect of the clickable cover card on the sheet. */
+  canvasSpot?: { left: number; top: number; width: number; height: number }
+  /** The editable draft, kept so this slide can be reopened in the editor. */
+  draft?: SlideDraft
 }
 
 export type PaperCurlCarouselProps = {
@@ -54,6 +61,8 @@ export type PaperCurlCarouselProps = {
   defaultIndex?: number
   onIndexChange?: (index: number) => void
   className?: string
+  /** Optional React node drawn inside the stage, above the sheet (hit areas). */
+  stageOverlay?: React.ReactNode
 }
 
 type Vec = [number, number]
@@ -325,6 +334,7 @@ const CSS =
   ".pcc-root{position:relative;display:flex;flex-direction:column;width:100%;overflow:hidden;" +
   "background:var(--color-background,#FFFFFF);color:var(--color-foreground,#111111)}" +
   ".pcc-stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;cursor:grab;touch-action:pan-y;" +
+  "container-type:size;" +
   "user-select:none;-webkit-user-select:none;outline:none}" +
   ".pcc-stage[data-holding='true']{cursor:grabbing}" +
   ".pcc-stage:focus-visible{box-shadow:inset 0 0 0 2px var(--color-primary,#111111)}" +
@@ -409,6 +419,7 @@ export default function PaperCurlCarousel({
   defaultIndex = 0,
   onIndexChange,
   className = "",
+  stageOverlay,
 }: PaperCurlCarouselProps) {
   const n = items.length
   const rootRef = React.useRef<HTMLElement | null>(null)
@@ -950,6 +961,7 @@ export default function PaperCurlCarousel({
         ) : (
           <canvas ref={canvasRef} className="pcc-canvas" style={{ opacity: ready ? 1 : 0 }} aria-hidden="true" />
         )}
+        {stageOverlay}
       </div>
 
       {rail && n > 0 ? (

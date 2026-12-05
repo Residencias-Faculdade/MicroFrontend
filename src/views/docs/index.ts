@@ -5,6 +5,7 @@ import PresentationDeck from '@/components/presentation/presentation-deck';
 import { captureSlides } from '@/components/presentation/slide-capture';
 import type { PaperCurlItem } from '@/components/ui/paper-curl-carousel';
 import { DOC_SECTIONS, INTRO_HTML, SLIDES } from './content';
+import { closeDocsCanvas, openDocsCanvas } from './docs-canvas';
 
 type DocsMode = 'doc' | 'slides';
 type DocsTheme = 'light' | 'dark';
@@ -24,6 +25,7 @@ const ICON_CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICON_SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`;
 const ICON_MOON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
 const ICON_COPY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
+const ICON_CANVAS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3z"/><path d="M8 12h3M13 8h3M13 16h3M8 8h.01M8 16h.01"/></svg>`;
 
 function groupsOf(): Array<{ group: string; items: typeof DOC_SECTIONS }> {
   const order: string[] = [];
@@ -277,7 +279,26 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     });
   }
 
+  function enhanceDiagramCanvas(): void {
+    // Only the figures inside the documentation body; the offscreen slides use
+    // their own markup and must not receive the button.
+    root.querySelectorAll<HTMLElement>('.dx-main figure.diagram').forEach((figure) => {
+      if (figure.querySelector('.dx-canvas-btn')) return;
+      const svg = figure.querySelector('svg');
+      if (!svg) return;
+      const caption = figure.querySelector('figcaption')?.textContent?.trim() || 'Diagrama';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'dx-canvas-btn';
+      button.innerHTML = `${ICON_CANVAS}<span>Ver no quadro</span>`;
+      button.setAttribute('aria-label', `Ver ${caption} no quadro`);
+      button.addEventListener('click', () => openDocsCanvas(svg as SVGSVGElement, caption));
+      figure.appendChild(button);
+    });
+  }
+
   enhanceCodeBlocks(root);
+  enhanceDiagramCanvas();
   applyTheme(theme, false);
 
   themeButton.addEventListener('click', () => {
@@ -579,6 +600,7 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     close(): void {
       if (!opened) return;
       opened = false;
+      closeDocsCanvas();
       if (mode === 'slides') {
         closePresentation();
       }

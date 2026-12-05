@@ -1065,6 +1065,7 @@ html[data-docs-theme="dark"] .site-header.docs-active .avatar-btn:hover {
 /* ---------------------------------------------------------- diagramas */
 
 .docs-view .diagram {
+  position: relative;
   margin: 24px 0 32px;
   padding: 0;
   border: 0;
@@ -1073,7 +1074,7 @@ html[data-docs-theme="dark"] .site-header.docs-active .avatar-btn:hover {
   box-shadow: none;
 }
 
-.docs-view .diagram svg {
+.docs-view .diagram > svg {
   display: block;
   width: 100%;
   height: auto;
@@ -1123,6 +1124,47 @@ html[data-docs-theme="dark"] .site-header.docs-active .avatar-btn:hover {
   border-radius: 2px;
   background: var(--dx-subtle);
   box-shadow: inset 0 0 0 1px var(--dx-line);
+}
+
+.dx-canvas-btn {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--dx-line);
+  border-radius: 999px;
+  background: var(--dx-bg);
+  color: var(--dx-muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+
+.dx-canvas-btn svg,
+.docs-view .diagram .dx-canvas-btn svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+}
+
+.dx-canvas-btn:hover {
+  background: var(--dx-accent-soft);
+  border-color: var(--dx-accent);
+  color: var(--dx-accent);
+}
+
+.dx-canvas-btn:focus-visible {
+  outline: 2px solid var(--dx-accent);
+  outline-offset: 2px;
 }
 
 .dg-frame {
@@ -1989,7 +2031,7 @@ body.docs-locked {
     overflow-x: auto;
   }
 
-  .diagram svg {
+  .diagram > svg {
     min-width: 560px;
   }
 
@@ -2477,6 +2519,46 @@ body.docs-locked {
   bottom: 92px;
 }
 
+/* Same box the shader draws: the 1440x900 sheet sized to cover the stage, so
+   the percentages stored by captureDraft line up with the visible card. */
+.presentation-card-layer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: max(100cqw, 160cqh);
+  height: max(100cqh, 62.5cqw);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.presentation-card-layer .presentation-card-hit {
+  pointer-events: auto;
+}
+
+/* Transparent hit area laid over the architecture card on the sheet. */
+.presentation-card-hit {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: box-shadow 160ms ease;
+}
+
+.presentation-card-hit:hover {
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55), 0 0 0 2px rgba(0, 54, 128, 0.5);
+}
+
+.presentation-card-hit:focus-visible {
+  outline: 2px solid #003680;
+  outline-offset: 3px;
+}
+
 .presentation-player {
   position: fixed;
   inset: 0;
@@ -2888,6 +2970,85 @@ body.docs-locked {
   color: #8a8a80;
 }
 
+/* ------------------------------------------------ cartão de arquitetura */
+
+.se-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e2e2d8;
+  border-radius: 10px;
+  background: #fbfbf7;
+}
+
+.se-card-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f1f1b;
+  cursor: pointer;
+}
+
+.se-card-toggle input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #003680;
+  cursor: pointer;
+}
+
+.se-card-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.se-card-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.se-card-swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.se-card-swatch:hover {
+  transform: scale(1.08);
+}
+
+.se-card-swatch.on {
+  border-color: #1f1f1b;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1f1f1b;
+}
+
+.se-card-swatch:focus-visible,
+.se-card-color:focus-visible {
+  outline: 2px solid #003680;
+  outline-offset: 2px;
+}
+
+.se-card-color {
+  width: 34px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid #d7d7cc;
+  border-radius: 7px;
+  background: #fff;
+  cursor: pointer;
+}
+
 /* ------------------------------------------------ organizar slides */
 
 .so-dialog {
@@ -3010,6 +3171,20 @@ body.docs-locked {
 .so-move button:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+.so-move button.so-edit {
+  width: auto;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #003680;
+  border-color: #b9c9e3;
+  background: #eef4fd;
+}
+
+.so-move button.so-edit:hover {
+  background: #dce9fb;
 }
 
 .so-foot {
@@ -3294,6 +3469,15 @@ body.docs-locked {
   width: 100% !important;
   max-width: 100% !important;
   height: auto !important;
+}
+
+.mc-diagram-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 760px;
+  object-fit: contain;
+  border-radius: 10px;
 }
 
 .se-canvas-btn {
