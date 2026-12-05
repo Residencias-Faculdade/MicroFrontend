@@ -762,8 +762,8 @@ body {
 }
 
 /* ------------------------------------------------- identidade SEFAZ-SE (chrome) */
-/* Só as barras estruturais: header principal e sidebar. A documentação e o
-   conteúdo continuam com o visual atual. */
+/* SÃ³ as barras estruturais: header principal e sidebar. A documentaÃ§Ã£o e o
+   conteÃºdo continuam com o visual atual. */
 
 .site-header {
   background: var(--sefaz-blue);

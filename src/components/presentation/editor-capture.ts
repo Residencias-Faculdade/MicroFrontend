@@ -43,32 +43,78 @@ export const FONT_OPTIONS = [
 
 export type VideoEmbed = { src: string; kind: 'iframe' | 'video' };
 
+const YOUTUBE_ID = /^[\w-]{6,}$/;
+
+/** `t=90`, `t=1m30s` or `start=90` → seconds, so the embed keeps the timestamp. */
+function youtubeStart(value: string | null): number | null {
+  if (!value) return null;
+  if (/^\d+$/.test(value)) return Number(value);
+  const match = value.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i);
+  if (!match) return null;
+  const [, h, m, s] = match;
+  return Number(h ?? 0) * 3600 + Number(m ?? 0) * 60 + Number(s ?? 0);
+}
+
 /**
- * Turn a pasted link into something playable. YouTube and Vimeo become embeds,
- * a direct video file stays a <video>, anything else is treated as an embed URL.
+ * Turn a pasted link into something playable. YouTube (watch, youtu.be, shorts,
+ * live, embed) and Vimeo become player embeds, a direct video file stays a
+ * <video>, and anything else is kept as-is. Framing a full YouTube page is what
+ * produced the "conexão recusada" screen, so those links are normalised first.
  */
 export function parseVideoUrl(raw: string): VideoEmbed | null {
-  const url = raw.trim();
-  if (!url) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
+    ? trimmed
+    : trimmed.startsWith('//')
+      ? `https:${trimmed}`
+      : `https://${trimmed}`;
   try {
     const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
     const host = u.hostname.replace(/^www\./, '').toLowerCase();
-    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
-      const v = u.searchParams.get('v');
-      if (v) return { src: `https://www.youtube.com/embed/${v}`, kind: 'iframe' };
+    const parts = u.pathname.split('/').filter(Boolean);
+
+    const isYouTube =
+      host === 'youtube.com' ||
+      host === 'm.youtube.com' ||
+      host === 'music.youtube.com' ||
+      host === 'youtube-nocookie.com';
+    if (isYouTube) {
+      const fromPath =
+        parts[0] === 'shorts' || parts[0] === 'live' || parts[0] === 'embed' || parts[0] === 'v'
+          ? parts[1]
+          : undefined;
+      const id = (u.searchParams.get('v') || fromPath || '').trim();
+      if (!YOUTUBE_ID.test(id)) return null;
+      const start = youtubeStart(u.searchParams.get('start') ?? u.searchParams.get('t'));
+      return {
+        src: `https://www.youtube.com/embed/${id}${start ? `?start=${start}` : ''}`,
+        kind: 'iframe',
+      };
     }
     if (host === 'youtu.be') {
-      const id = u.pathname.split('/').filter(Boolean)[0];
-      if (id) return { src: `https://www.youtube.com/embed/${id}`, kind: 'iframe' };
+      const id = (parts[0] ?? '').trim();
+      if (!YOUTUBE_ID.test(id)) return null;
+      const start = youtubeStart(u.searchParams.get('t') ?? u.searchParams.get('start'));
+      return {
+        src: `https://www.youtube.com/embed/${id}${start ? `?start=${start}` : ''}`,
+        kind: 'iframe',
+      };
     }
-    if (host === 'vimeo.com') {
-      const id = u.pathname.split('/').filter(Boolean)[0];
-      if (id) return { src: `https://player.vimeo.com/video/${id}`, kind: 'iframe' };
+    if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+      const id = host === 'player.vimeo.com' ? parts[1] : parts[0];
+      if (!id || !/^\d+$/.test(id)) return null;
+      return { src: `https://player.vimeo.com/video/${id}`, kind: 'iframe' };
     }
-    if (/\.(mp4|webm|ogg|ogv|mov)(\?|#|$)/i.test(u.pathname)) {
-      return { src: url, kind: 'video' };
+    if (host === 'drive.google.com') {
+      const id = parts[0] === 'file' && parts[1] === 'd' ? parts[2] : undefined;
+      if (id) return { src: `https://drive.google.com/file/d/${id}/preview`, kind: 'iframe' };
     }
-    return { src: url, kind: 'iframe' };
+    if (/\.(mp4|webm|ogg|ogv|mov|m4v)(\?|#|$)/i.test(u.pathname)) {
+      return { src: u.href, kind: 'video' };
+    }
+    return { src: u.href, kind: 'iframe' };
   } catch {
     return null;
   }

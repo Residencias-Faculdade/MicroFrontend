@@ -509,7 +509,6 @@ export default function PresentationDeck({
             </button>
           </div>
         ) : null}
-      </div>
 
       {playerOpen && video ? (
         <div
@@ -532,9 +531,10 @@ export default function PresentationDeck({
           </button>
           <div className="presentation-player-frame">
             {video.kind === 'video' ? (
-              <video src={video.src} controls autoPlay playsInline />
+              <video key={video.src} src={video.src} controls autoPlay playsInline />
             ) : (
               <iframe
+                key={video.src}
                 src={video.src}
                 title={currentItem?.title ?? 'Vídeo'}
                 allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
@@ -543,6 +543,14 @@ export default function PresentationDeck({
               />
             )}
           </div>
+          <a
+            className="presentation-player-open"
+            href={video.src}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            Abrir em nova aba
+          </a>
         </div>
       ) : null}
 
@@ -567,6 +575,7 @@ export default function PresentationDeck({
           onClose={() => setOrderOpen(false)}
         />
       ) : null}
+      </div>
     </div>
   );
 }

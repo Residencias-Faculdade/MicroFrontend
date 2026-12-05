@@ -2511,7 +2511,7 @@ body.docs-locked {
 .presentation-player-close {
   position: absolute;
   top: 22px;
-  right: 24px;
+  left: 24px;
   z-index: 2;
   height: 36px;
   padding: 0 18px;
@@ -3332,9 +3332,9 @@ body.docs-locked {
   }
 }
 
-/* ------------------------------------------------ identidade SEFAZ-SE (chrome da apresentaÁ„o) */
-/* Apenas o cabeÁalho e a rÈgua inferior do modo apresentaÁ„o (fora do
-   fullscreen). As folhas, os slides e o conte˙do n„o mudam. */
+/* ------------------------------------------------ identidade SEFAZ-SE (chrome da apresenta√ß√£o) */
+/* Apenas o cabe√ßalho e a r√©gua inferior do modo apresenta√ß√£o (fora do
+   fullscreen). As folhas, os slides e o conte√∫do n√£o mudam. */
 
 .presentation-shell:not(.is-fullscreen) .presentation-top {
   background: var(--sefaz-blue, #003680);
@@ -3407,7 +3407,7 @@ body.docs-locked {
   color: var(--sefaz-blue-deep, #002b67);
 }
 
-/* RÈgua inferior do carrossel (contador, tÌtulo e setas) */
+/* R√©gua inferior do carrossel (contador, t√≠tulo e setas) */
 
 .presentation-shell:not(.is-fullscreen) .pcc-rail {
   border-top-color: var(--sefaz-blue-deep, #002b67);
@@ -3438,4 +3438,119 @@ body.docs-locked {
 
 .presentation-shell:not(.is-fullscreen) .pcc-btn:focus-visible {
   outline-color: #fff;
+}
+
+/* ------------------------------------------------ header da documenta√ß√£o no azul SEFAZ */
+/* O header √∫nico (docs-active) entra na identidade como as demais barras. O
+   corpo da documenta√ß√£o, a navega√ß√£o lateral e os cards seguem intactos. */
+
+.site-header.docs-active,
+html[data-docs-theme="dark"] .site-header.docs-active {
+  background: var(--sefaz-blue);
+  border-bottom-color: var(--sefaz-blue-deep);
+  color: #fff;
+}
+
+.site-header.docs-active .header-title {
+  color: #fff;
+}
+
+.site-header.docs-active .icon-btn,
+.site-header.docs-active .docs-theme {
+  color: #fff;
+}
+
+.site-header.docs-active .icon-btn:hover,
+html[data-docs-theme="dark"] .site-header.docs-active .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.site-header.docs-active .avatar,
+html[data-docs-theme="dark"] .site-header.docs-active .avatar {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.site-header.docs-active .avatar-btn:hover,
+html[data-docs-theme="dark"] .site-header.docs-active .avatar-btn:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.site-header.docs-active .docs-mode {
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.site-header.docs-active .docs-mode:hover {
+  color: #fff;
+}
+
+.site-header.docs-active .docs-mode[aria-selected="true"] {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.site-header.docs-active .docs-theme:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.site-header.docs-active .dx-search input {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.site-header.docs-active .dx-search input::placeholder {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.site-header.docs-active .dx-search input:focus {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
+}
+
+.site-header.docs-active .dx-search > svg {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.site-header.docs-active .dx-kbd {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.site-header.docs-active .dx-search-clear {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.site-header.docs-active .dx-search-clear:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+/* ------------------------------------------------ player: sa√≠da para a origem */
+
+.presentation-player-open {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.presentation-player-open:hover {
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
+  text-decoration: none;
 }
