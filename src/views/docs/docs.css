@@ -352,11 +352,11 @@ html[data-docs-theme="dark"] .site-header.docs-active .avatar-btn:hover {
 
 .dx-nav-group {
   margin: 0;
-  padding: 18px 10px 6px;
+  padding: 20px 10px 8px;
   color: var(--dx-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
 }
 
@@ -4049,3 +4049,481 @@ html[data-docs-theme="dark"] .site-header.docs-active .avatar-btn:hover {
   background: #16a34a;
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
 }
+
+/* ---------------------------------------------------------------------------
+   Biblioteca de conceitos — crédito ao autor e conteúdo carregado sob demanda
+   --------------------------------------------------------------------------- */
+
+.dx-nav-block[data-concepts] .dx-nav-link {
+  font-size: 13px;
+}
+
+.concept-source {
+  margin: 0 0 28px;
+  padding: 14px 16px;
+  border: 1px solid var(--dx-line);
+  border-radius: 10px;
+  background: var(--dx-subtle);
+}
+
+.concept-source-title {
+  margin: 0 0 8px !important;
+  color: var(--dx-muted) !important;
+  font-size: 11px !important;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.concept-source-list {
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none;
+}
+
+.concept-source-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.concept-source-list li:last-child {
+  margin-bottom: 0;
+}
+
+.concept-authored {
+  font-weight: 600;
+}
+
+.concept-author {
+  color: var(--dx-fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.concept-author:hover {
+  text-decoration: underline;
+}
+
+.concept-author-meta {
+  color: var(--dx-muted);
+  font-size: 12.5px;
+}
+
+.concept-original {
+  margin-left: auto;
+  color: var(--dx-accent);
+  font-size: 12.5px;
+  text-decoration: none;
+}
+
+.concept-original:hover {
+  text-decoration: underline;
+}
+
+.concept-part-label {
+  margin: 0 0 18px !important;
+  padding: 6px 10px;
+  border-left: 3px solid var(--dx-accent);
+  background: var(--dx-accent-soft);
+  color: var(--dx-muted) !important;
+  font-size: 12px !important;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.concept-part-label a {
+  color: var(--dx-accent);
+}
+
+.concept-part + .concept-part {
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid var(--dx-line);
+}
+
+.concept-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 0;
+  color: var(--dx-muted);
+  font-size: 13.5px;
+}
+
+.concept-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dx-accent);
+  animation: concept-pulse 1s ease-in-out infinite;
+}
+
+@keyframes concept-pulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .concept-dot { animation: none; opacity: 1; }
+}
+
+.concept-error {
+  padding: 16px 18px;
+  border: 1px solid var(--dx-line);
+  border-left: 3px solid var(--dx-bad);
+  border-radius: 8px;
+  background: var(--dx-subtle);
+}
+
+.concept-error p {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.concept-error p:last-of-type {
+  margin-bottom: 12px;
+}
+
+.concept-retry {
+  padding: 6px 12px;
+  border: 1px solid var(--dx-line);
+  border-radius: 6px;
+  background: var(--dx-bg);
+  color: var(--dx-fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.concept-retry:hover {
+  border-color: var(--dx-accent);
+  color: var(--dx-accent);
+}
+
+.doc-section .concept-body h3 {
+  margin: 32px 0 12px;
+}
+
+.doc-section .concept-body h3:first-child {
+  margin-top: 0;
+}
+
+.doc-section .concept-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 8px 0;
+  border: 1px solid var(--dx-line);
+  border-radius: 10px;
+}
+
+.doc-section .concept-body figure {
+  margin: 20px 0;
+}
+
+.doc-section .concept-body figcaption {
+  margin-top: 8px;
+  color: var(--dx-muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.doc-section .concept-body blockquote {
+  margin: 20px 0;
+  padding: 2px 0 2px 16px;
+  border-left: 3px solid var(--dx-line);
+  color: var(--dx-muted);
+}
+
+.doc-section .concept-body blockquote p {
+  color: var(--dx-muted);
+}
+
+.doc-section .concept-body table {
+  width: 100%;
+  margin: 20px 0;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.doc-section .concept-body th,
+.doc-section .concept-body td {
+  padding: 8px 10px;
+  border: 1px solid var(--dx-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-section .concept-body th {
+  background: var(--dx-subtle);
+  font-weight: 600;
+}
+
+.doc-section .concept-body hr {
+  margin: 28px 0;
+  border: 0;
+  border-top: 1px solid var(--dx-line);
+}
+
+html[data-docs-theme="dark"] .concept-source,
+html[data-docs-theme="dark"] .concept-error {
+  background: var(--dx-subtle);
+}
+
+/* Em uma aba da Biblioteca de conceitos o índice lateral da documentação não
+   se aplica; a coluna é preservada para o layout não pular. */
+.docs-view.library-active .dx-toc {
+  visibility: hidden;
+}
+
+/* --- Biblioteca de conceitos: botão, grade de cards e abas ---------------- */
+
+.dx-doc[hidden],
+.dx-library[hidden],
+.dx-tabs[hidden] {
+  display: none !important;
+}
+
+.dx-nav-library {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--dx-line);
+}
+
+.dx-library-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dx-library-toggle .dx-icon {
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  opacity: 0.75;
+}
+
+.dx-library-toggle .dx-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.dx-library-label {
+  flex: 1 1 auto;
+}
+
+.dx-library-count {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--dx-subtle);
+  color: var(--dx-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.dx-library-toggle:hover .dx-library-count,
+.dx-library-toggle.active .dx-library-count {
+  background: var(--dx-accent-soft);
+  color: var(--dx-accent);
+}
+
+.dx-library-head {
+  margin-bottom: 24px;
+}
+
+.dx-library-head h2 {
+  margin: 0 0 10px;
+  color: var(--dx-fg);
+  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.dx-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+  gap: 14px;
+}
+
+.concept-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 132px;
+  padding: 16px;
+  border: 1px solid var(--dx-line);
+  border-radius: 12px;
+  background: var(--dx-bg);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.concept-card:hover {
+  border-color: var(--dx-accent);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 6%);
+  transform: translateY(-1px);
+}
+
+.concept-card:focus-visible {
+  outline: 2px solid var(--dx-accent);
+  outline-offset: 2px;
+}
+
+.concept-card-title {
+  color: var(--dx-fg);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.concept-card-authors {
+  color: var(--dx-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.concept-card-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--dx-line);
+  color: var(--dx-muted);
+  font-size: 11.5px;
+}
+
+.concept-card-platform {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.dx-tabbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 26px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--dx-line);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.dx-tab-home {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dx-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dx-tab-home:hover {
+  background: var(--dx-subtle);
+  color: var(--dx-fg);
+}
+
+.dx-tab-home svg {
+  width: 14px;
+  height: 14px;
+}
+
+.dx-tabstrip {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dx-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  max-width: 260px;
+  border: 1px solid var(--dx-line);
+  border-radius: 8px;
+  background: var(--dx-subtle);
+  transition:
+    border-color 0.13s ease,
+    background 0.13s ease;
+}
+
+.dx-tab.active {
+  border-color: var(--dx-accent);
+  background: var(--dx-bg);
+}
+
+.dx-tab-label {
+  max-width: 214px;
+  padding: 6px 4px 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--dx-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.dx-tab.active .dx-tab-label {
+  color: var(--dx-fg);
+  font-weight: 600;
+}
+
+.dx-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dx-muted);
+  cursor: pointer;
+}
+
+.dx-tab-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+.dx-tab-close:hover {
+  background: var(--dx-accent-soft);
+  color: var(--dx-accent);
+}
+
+.dx-tabpanels .concept-panel[hidden] {
+  display: none;
+}
+

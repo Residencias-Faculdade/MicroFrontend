@@ -20,6 +20,7 @@ npm run dev
 - [B. Configuração Global dos Frontends](#b-configuracao-global-dos-frontends) — todo time que vai plugar um CRUD
 - [C. Como plugar (registro)](#c-como-plugar-registro)
 - [Apêndice](#apendice)
+- [Biblioteca de conceitos](#biblioteca-de-conceitos)
 
 ---
 
@@ -222,6 +223,37 @@ orders-crud:
 - Tutorial Angular 21 passo a passo: `Requisitos-Microfrontend.md`
 - Diagramas C4/ER/sequência: `Arquitetura-Visual.md`
 - `npm run dev` precisa dos frontends rodando nas URLs do `microfrontends.json`; `npm run build` bakeia `VITE_*` do `.env`.
+
+## Biblioteca de conceitos
+
+Botão próprio no fim da navegação da documentação (mesmo lugar, não é mais um grupo de seções).
+Ao clicar, abre uma **grade de cards** com título, autor e data de publicação de cada artigo; ao
+escolher um card, o conteúdo abre em uma **aba própria**, com barra de abas (voltar para a
+biblioteca, trocar entre conceitos abertos e fechar pelo ×).
+
+- **Conteúdo sob demanda**: nada de texto de artigo no bundle. O manifesto mora em
+  `src/views/docs/concepts.ts` (título, resumo, autor, data e fonte) e o HTML é buscado quando a
+  aba é aberta, sanitizado (`sanitizeArticle`) e guardado em `localStorage` por 7 dias.
+- **dev.to**: API oficial `GET https://dev.to/api/articles/{user}/{slug}` (CORS liberado,
+  retry automático em HTTP 429).
+- **Medium**: o feed RSS não tem CORS, então passa por `rss2json`; se o proxy falhar, o front
+  cai em `public/docs/medium.json` (snapshot estático, fora do bundle). Regenere com
+  `npm run docs:medium`.
+- **Imagens**: mantidas por hotlink com `loading="lazy"`. Se a CDN falhar, a figura é removida e
+  só o texto/código aparece; pixels de rastreamento são descartados na sanitização.
+- **Diagramas ASCII**: o dev.to às vezes converte blocos cercados por ``` em parágrafos com
+  `<br>`; o sanitizador reagrupa isso em `<pre>` monoespaçado, preservando o texto.
+- **Sem banco**: quando existir backend, troque `fetchSource()` em `concepts.ts` por
+  `fetch('/api/concepts/{id}')` — a view não muda.
+
+Para adicionar um conceito, inclua uma entrada em `CONCEPTS` (id, título, resumo, `sources` e
+`publishedAt`). Duas fontes no mesmo item viram uma aba só, com as legendas
+"Parte 1 de 2 · por …".
+
+```bash
+npm run docs:medium   # atualiza o snapshot do Medium
+```
+
 
 ## Perfis de execução
 

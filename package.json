@@ -8,7 +8,8 @@
     "dev:docs": "VITE_AUTH_MODE=local VITE_REGISTRY_URL=/microfrontends.empty.json vite",
     "dev:phone": "VITE_AUTH_MODE=local VITE_REGISTRY_URL=/microfrontends.empty.json VITE_HTTPS=1 vite --host",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "docs:medium": "node scripts/build-medium-snapshot.mjs"
   },
   "dependencies": {
     "html-to-image": "^1.11.13",

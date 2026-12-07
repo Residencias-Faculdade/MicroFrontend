@@ -4,11 +4,34 @@ import { createRoot, type Root } from 'react-dom/client';
 import PresentationDeck from '@/components/presentation/presentation-deck';
 import { captureSlides } from '@/components/presentation/slide-capture';
 import type { PaperCurlItem } from '@/components/ui/paper-curl-carousel';
+import {
+  CONCEPTS,
+  CONCEPT_BY_ID,
+  CONCEPT_GROUP,
+  attachImageFallbacks,
+  conceptAuthorsLabel,
+  conceptByline,
+  conceptDateLabel,
+  conceptPlatformLabel,
+  loadConcept,
+} from './concepts';
 import { DOC_SECTIONS, INTRO_HTML, SLIDES } from './content';
 import { closeDocsCanvas, openDocsCanvas } from './docs-canvas';
 
 type DocsMode = 'doc' | 'slides';
 type DocsTheme = 'light' | 'dark';
+type DocsView = 'doc' | 'library' | 'tab';
+
+type NavSection = { id: string; group: string; title: string };
+
+// Ordem oficial da navegação (só a documentação; a Biblioteca de conceitos é um
+// botão próprio e abre em abas separadas).
+const NAV_SECTIONS: NavSection[] = DOC_SECTIONS.map((section) => ({
+  id: section.id,
+  group: section.group,
+  title: section.title,
+}));
+const SECTION_INDEX = new Map(NAV_SECTIONS.map((section, index) => [section.id, index]));
 
 export type DocsHandle = {
   open: () => void;
@@ -26,11 +49,13 @@ const ICON_SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const ICON_MOON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
 const ICON_COPY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
 const ICON_CANVAS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3z"/><path d="M8 12h3M13 8h3M13 16h3M8 8h.01M8 16h.01"/></svg>`;
+const ICON_LIBRARY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4z"/><path d="M14 4h6v6h-6z"/><path d="M4 14h6v6H4z"/><path d="M14 14h6v6h-6z"/></svg>`;
+const ICON_BACK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`;
 
-function groupsOf(): Array<{ group: string; items: typeof DOC_SECTIONS }> {
+function groupsOf(): Array<{ group: string; items: NavSection[] }> {
   const order: string[] = [];
-  const map = new Map<string, typeof DOC_SECTIONS>();
-  for (const section of DOC_SECTIONS) {
+  const map = new Map<string, NavSection[]>();
+  for (const section of NAV_SECTIONS) {
     if (!map.has(section.group)) {
       map.set(section.group, []);
       order.push(section.group);
@@ -81,6 +106,18 @@ export function createDocsView(root: HTMLElement): DocsHandle {
       </section>`,
   ).join('');
 
+  const libraryCards = CONCEPTS.map(
+    (concept) => `
+      <button type="button" class="concept-card" data-concept="${concept.id}">
+        <span class="concept-card-title">${escapeHtml(concept.title)}</span>
+        <span class="concept-card-authors">${escapeHtml(conceptAuthorsLabel(concept))}</span>
+        <span class="concept-card-foot">
+          <span class="concept-card-date">${escapeHtml(conceptDateLabel(concept))}</span>
+          <span class="concept-card-platform">${escapeHtml(conceptPlatformLabel(concept))}</span>
+        </span>
+      </button>`,
+  ).join('');
+
   const toc = DOC_SECTIONS.map(
     (section) => `<a href="#${section.id}" data-toc="${section.id}">${section.title}</a>`,
   ).join('');
@@ -121,27 +158,53 @@ export function createDocsView(root: HTMLElement): DocsHandle {
 
     <div class="dx-body">
       <aside class="dx-side" aria-label="Navegação da documentação">
-        <nav class="dx-nav-card">${nav}</nav>
+        <nav class="dx-nav-card">
+          ${nav}
+          <div class="dx-nav-block dx-nav-library">
+            <button type="button" class="dx-nav-link dx-library-toggle" data-library-toggle aria-expanded="false">
+              <span class="dx-icon">${ICON_LIBRARY}</span>
+              <span class="dx-library-label">Biblioteca de conceitos</span>
+              <span class="dx-library-count">${CONCEPTS.length}</span>
+            </button>
+          </div>
+        </nav>
         <p class="dx-search-status" data-nav-status aria-live="polite" hidden></p>
         <p class="dx-nav-empty" data-nav-empty>Nenhuma seção encontrada.</p>
       </aside>
 
       <main class="dx-main">
-        ${INTRO_HTML}
-        <div class="dx-sections" data-sections>${sections}</div>
-        <nav class="dx-pager" aria-label="Navegação entre seções">
-          <button type="button" class="prev" data-pager="prev">
-            <span class="dx-pager-dir">← Anterior</span>
-            <span class="dx-pager-title" data-pager-label="prev">—</span>
-          </button>
-          <button type="button" class="next" data-pager="next">
-            <span class="dx-pager-dir">Próximo →</span>
-            <span class="dx-pager-title" data-pager-label="next">—</span>
-          </button>
-        </nav>
+        <div class="dx-doc" data-doc-view>
+          ${INTRO_HTML}
+          <div class="dx-sections" data-sections>${sections}</div>
+          <nav class="dx-pager" aria-label="Navegação entre seções">
+            <button type="button" class="prev" data-pager="prev">
+              <span class="dx-pager-dir">← Anterior</span>
+              <span class="dx-pager-title" data-pager-label="prev">—</span>
+            </button>
+            <button type="button" class="next" data-pager="next">
+              <span class="dx-pager-dir">Próximo →</span>
+              <span class="dx-pager-title" data-pager-label="next">—</span>
+            </button>
+          </nav>
+        </div>
+
+        <section class="dx-library" data-library-view hidden aria-label="Biblioteca de conceitos">
+          <header class="dx-library-head">
+            <p class="dx-sec-kicker">Biblioteca</p>
+            <h2>Biblioteca de conceitos</h2>
+            <p class="doc-section-lead">Artigos publicados pelos autores do time, reproduzidos na íntegra e com crédito.</p>
+          </header>
+          <div class="dx-library-grid" data-library-grid>${libraryCards}</div>
+        </section>
+
+        <section class="dx-tabs" data-tabs-view hidden aria-label="Conceitos abertos">
+          <div class="dx-tabbar" data-tabbar></div>
+          <div class="dx-tabpanels" data-tabpanels></div>
+        </section>
+
         <div class="dx-footer">
           <span>API Center · arquitetura v1.0 · ADR 001–003</span>
-          <span>SEFAZ-SE · documento vivo</span>
+          <span>SEFaz-SE · documento vivo</span>
         </div>
       </main>
 
@@ -156,9 +219,18 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     </div>`;
 
   const modeButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('.docs-mode'));
-  const navLinks = Array.from(root.querySelectorAll<HTMLButtonElement>('.dx-nav-link'));
+  const navLinks = Array.from(
+    root.querySelectorAll<HTMLButtonElement>('.dx-nav-link[data-target]'),
+  );
   const tocLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.doc-toc a'));
-  const sectionEls = Array.from(root.querySelectorAll<HTMLElement>('[data-section]'));
+  const docView = root.querySelector<HTMLElement>('[data-doc-view]')!;
+  const libraryView = root.querySelector<HTMLElement>('[data-library-view]')!;
+  const libraryGrid = root.querySelector<HTMLElement>('[data-library-grid]')!;
+  const libraryToggle = root.querySelector<HTMLButtonElement>('[data-library-toggle]')!;
+  const tabsView = root.querySelector<HTMLElement>('[data-tabs-view]')!;
+  const tabbar = root.querySelector<HTMLElement>('[data-tabbar]')!;
+  const tabpanels = root.querySelector<HTMLElement>('[data-tabpanels]')!;
+  let sectionEls = Array.from(root.querySelectorAll<HTMLElement>('[data-section]'));
   const slidesEl = root.querySelector<HTMLDivElement>('[data-slides]')!;
   const deckHost = root.querySelector<HTMLDivElement>('[data-presentation-host]')!;
 
@@ -279,10 +351,10 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     });
   }
 
-  function enhanceDiagramCanvas(): void {
+  function enhanceDiagramCanvas(scope: ParentNode = root): void {
     // Only the figures inside the documentation body; the offscreen slides use
     // their own markup and must not receive the button.
-    root.querySelectorAll<HTMLElement>('.dx-main figure.diagram').forEach((figure) => {
+    scope.querySelectorAll<HTMLElement>('figure.diagram').forEach((figure) => {
       if (figure.querySelector('.dx-canvas-btn')) return;
       const svg = figure.querySelector('svg');
       if (!svg) return;
@@ -407,6 +479,7 @@ export function createDocsView(root: HTMLElement): DocsHandle {
       openPresentation();
     } else {
       closePresentation();
+      setView('doc');
     }
   }
 
@@ -427,8 +500,8 @@ export function createDocsView(root: HTMLElement): DocsHandle {
 
   function updatePager(index: number): void {
     activeIndex = index;
-    const prev = DOC_SECTIONS[index - 1];
-    const next = DOC_SECTIONS[index + 1];
+    const prev = NAV_SECTIONS[index - 1];
+    const next = NAV_SECTIONS[index + 1];
     pagerPrevLabel.textContent = prev ? prev.title : 'Início';
     pagerNextLabel.textContent = next ? next.title : 'Fim';
     pagerPrev.disabled = !prev;
@@ -437,27 +510,21 @@ export function createDocsView(root: HTMLElement): DocsHandle {
 
   function syncActiveSection(): void {
     scrollFrame = 0;
-    if (!opened || mode !== 'doc') return;
+    if (!opened || mode !== 'doc' || view !== 'doc' || sectionEls.length === 0) return;
     const doc = document.documentElement;
     if (window.scrollY + window.innerHeight >= doc.scrollHeight - 4) {
-      const lastIndex = sectionEls.length - 1;
-      const last = sectionEls[lastIndex];
-      if (last) {
-        activeLink(last.id);
-        updatePager(lastIndex);
-      }
+      const last = sectionEls[sectionEls.length - 1];
+      activeLink(last.id);
+      updatePager(SECTION_INDEX.get(last.id) ?? 0);
       return;
     }
-    let current = 0;
-    sectionEls.forEach((section, index) => {
-      if (section.getBoundingClientRect().top <= 210) {
-        current = index;
-      }
-    });
-    const currentEl = sectionEls[current];
-    if (currentEl) {
-      activeLink(currentEl.id);
-      updatePager(current);
+    let current = sectionEls[0];
+    for (const section of sectionEls) {
+      if (section.getBoundingClientRect().top <= 210) current = section;
+    }
+    if (current) {
+      activeLink(current.id);
+      updatePager(SECTION_INDEX.get(current.id) ?? 0);
     }
   }
 
@@ -466,10 +533,164 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     scrollFrame = window.requestAnimationFrame(syncActiveSection);
   }
 
+  // -------------------------------------------------------------------------
+  // Biblioteca de conceitos: botão na sidebar → grade de cards → abas
+  // -------------------------------------------------------------------------
+
+  let view: DocsView = 'doc';
+  const openTabs: string[] = [];
+  let activeTabId: string | null = null;
+  const bodyEl = root.querySelector<HTMLElement>('.dx-body');
+
+  function scrollToViewTop(): void {
+    if (!bodyEl) return;
+    const top = bodyEl.getBoundingClientRect().top + window.scrollY - 80;
+    window.scrollTo({ top: Math.max(0, top) });
+  }
+
+  function setView(next: DocsView): void {
+    view = next;
+    docView.hidden = next !== 'doc';
+    libraryView.hidden = next !== 'library';
+    tabsView.hidden = next !== 'tab';
+    root.classList.toggle('library-active', next !== 'doc');
+    libraryToggle.classList.toggle('active', next !== 'doc');
+    libraryToggle.setAttribute('aria-expanded', String(next !== 'doc'));
+    if (next !== 'doc') {
+      for (const link of navLinks) {
+        link.classList.remove('active');
+        link.removeAttribute('aria-current');
+      }
+    }
+  }
+
+  function openLibrary(): void {
+    setView('library');
+    scrollToViewTop();
+    libraryGrid.querySelector<HTMLElement>('.concept-card')?.focus({ preventScroll: true });
+  }
+
+  function renderTabbar(): void {
+    const tabs = openTabs
+      .map((id) => {
+        const concept = CONCEPT_BY_ID.get(id);
+        if (!concept) return '';
+        const selected = id === activeTabId;
+        return `
+          <div class="dx-tab${selected ? ' active' : ''}" role="presentation">
+            <button type="button" class="dx-tab-label" role="tab" data-tab="${id}" aria-selected="${selected}" title="${escapeHtml(concept.title)}">${escapeHtml(concept.title)}</button>
+            <button type="button" class="dx-tab-close" data-tab-close="${id}" aria-label="Fechar ${escapeHtml(concept.title)}">${ICON_CLOSE}</button>
+          </div>`;
+      })
+      .join('');
+    tabbar.innerHTML = `
+      <button type="button" class="dx-tab-home" data-tab-home title="Voltar para a biblioteca">
+        ${ICON_BACK}<span>Biblioteca</span>
+      </button>
+      <div class="dx-tabstrip" role="tablist" aria-label="Conceitos abertos">${tabs}</div>`;
+  }
+
+  function activateTab(id: string): void {
+    activeTabId = id;
+    for (const panel of Array.from(tabpanels.querySelectorAll<HTMLElement>('[data-panel]'))) {
+      panel.hidden = panel.dataset.panel !== id;
+    }
+    renderTabbar();
+    setView('tab');
+    if (view === 'tab') scrollToViewTop();
+    tabbar.querySelector<HTMLButtonElement>(`[data-tab="${id}"]`)?.focus({ preventScroll: true });
+  }
+
+  function closeTab(id: string): void {
+    const index = openTabs.indexOf(id);
+    if (index < 0) return;
+    openTabs.splice(index, 1);
+    tabpanels.querySelector<HTMLElement>(`[data-panel="${id}"]`)?.remove();
+    if (activeTabId !== id) {
+      renderTabbar();
+      return;
+    }
+    const fallback = openTabs[index] ?? openTabs[index - 1] ?? null;
+    activeTabId = null;
+    if (fallback) {
+      activateTab(fallback);
+    } else {
+      renderTabbar();
+      openLibrary();
+    }
+  }
+
+  async function fillPanel(panel: HTMLElement, id: string): Promise<void> {
+    const concept = CONCEPT_BY_ID.get(id);
+    if (!concept) return;
+    const body = panel.querySelector<HTMLElement>('[data-concept-body]');
+    if (!body) return;
+    try {
+      body.innerHTML = await loadConcept(id);
+      enhanceCodeBlocks(panel);
+      enhanceDiagramCanvas(panel);
+      attachImageFallbacks(panel);
+      panel.classList.remove('is-loading');
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'falha desconhecida';
+      const original = concept.sources
+        .map((source) => {
+          const url = source.kind === 'devto'
+            ? `https://dev.to/${source.user}/${source.slug}`
+            : source.author.url;
+          return `<a href="${url}" target="_blank" rel="noopener noreferrer">${source.author.platform}</a>`;
+        })
+        .join(' · ');
+      body.innerHTML = `
+        <div class="concept-error">
+          <p><strong>Não foi possível carregar este conceito.</strong></p>
+          <p>${escapeHtml(detail)}. O artigo continua disponível em ${original}.</p>
+          <button type="button" class="concept-retry" data-concept-retry>Tentar novamente</button>
+        </div>`;
+      panel.classList.remove('is-loading');
+      body.querySelector<HTMLButtonElement>('[data-concept-retry]')?.addEventListener('click', () => {
+        panel.classList.add('is-loading');
+        body.innerHTML = `
+          <div class="concept-loading" role="status">
+            <span class="concept-dot" aria-hidden="true"></span>
+            <span>Carregando artigo…</span>
+          </div>`;
+        void fillPanel(panel, id);
+      });
+    }
+  }
+
+  function openConceptTab(id: string): void {
+    const concept = CONCEPT_BY_ID.get(id);
+    if (!concept) return;
+    if (!openTabs.includes(id)) {
+      openTabs.push(id);
+      const panel = document.createElement('section');
+      panel.className = 'doc-section concept-panel is-loading';
+      panel.dataset.panel = id;
+      panel.id = id;
+      panel.innerHTML = `
+        <p class="dx-sec-kicker">${CONCEPT_GROUP}</p>
+        <h2>${escapeHtml(concept.title)}</h2>
+        <p class="doc-section-lead">${escapeHtml(concept.lead)}</p>
+        ${conceptByline(concept)}
+        <div class="concept-body" data-concept-body>
+          <div class="concept-loading" role="status">
+            <span class="concept-dot" aria-hidden="true"></span>
+            <span>Carregando artigo…</span>
+          </div>
+        </div>`;
+      tabpanels.appendChild(panel);
+      void fillPanel(panel, id);
+    }
+    activateTab(id);
+  }
+
   function goToSection(id: string, smooth = true): void {
-    const index = DOC_SECTIONS.findIndex((section) => section.id === id);
+    const index = SECTION_INDEX.get(id) ?? -1;
     const section = root.querySelector<HTMLElement>(`#${id}`);
     if (!section) return;
+    if (view !== 'doc') setView('doc');
     section.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
     activeLink(id);
     if (index >= 0) updatePager(index);
@@ -479,8 +700,14 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     const term = query.trim().toLowerCase();
     let visible = 0;
     for (const block of navBlocks) {
+      const blockLinks = block.querySelectorAll<HTMLButtonElement>('.dx-nav-link[data-target]');
+      if (blockLinks.length === 0) {
+        // botão da Biblioteca: não participa da busca e continua visível
+        block.classList.remove('is-filtered');
+        continue;
+      }
       let blockVisible = 0;
-      block.querySelectorAll<HTMLButtonElement>('.dx-nav-link').forEach((link) => {
+      blockLinks.forEach((link) => {
         const label = link.dataset.label ?? '';
         const match = term === '' || label.toLowerCase().includes(term);
         link.classList.toggle('is-filtered', !match);
@@ -511,13 +738,15 @@ export function createDocsView(root: HTMLElement): DocsHandle {
   });
 
   navLinks.forEach((link) => {
-    link.addEventListener('click', () => goToSection(link.dataset.target ?? ''));
+    link.addEventListener('click', () => {
+      void goToSection(link.dataset.target ?? '');
+    });
   });
 
   tocLinks.forEach((link) => {
     link.addEventListener('click', (event) => {
       event.preventDefault();
-      goToSection(link.dataset.toc ?? '');
+      void goToSection(link.dataset.toc ?? '');
     });
   });
 
@@ -528,19 +757,49 @@ export function createDocsView(root: HTMLElement): DocsHandle {
         return;
       }
       if (button.dataset.docAction === 'goto' && button.dataset.target) {
-        goToSection(button.dataset.target);
+        void goToSection(button.dataset.target);
       }
     });
   });
 
   pagerPrev.addEventListener('click', () => {
-    const prev = DOC_SECTIONS[activeIndex - 1];
-    if (prev) goToSection(prev.id);
+    const prev = NAV_SECTIONS[activeIndex - 1];
+    if (prev) void goToSection(prev.id);
   });
 
   pagerNext.addEventListener('click', () => {
-    const next = DOC_SECTIONS[activeIndex + 1];
-    if (next) goToSection(next.id);
+    const next = NAV_SECTIONS[activeIndex + 1];
+    if (next) void goToSection(next.id);
+  });
+
+  libraryToggle.addEventListener('click', () => {
+    if (view === 'library') {
+      setView('doc');
+      window.requestAnimationFrame(syncActiveSection);
+    } else {
+      openLibrary();
+    }
+  });
+
+  libraryGrid.addEventListener('click', (event) => {
+    const card = (event.target as Element).closest<HTMLElement>('[data-concept]');
+    const id = card?.dataset.concept;
+    if (id) openConceptTab(id);
+  });
+
+  tabbar.addEventListener('click', (event) => {
+    const target = event.target as Element;
+    if (target.closest('[data-tab-home]')) {
+      openLibrary();
+      return;
+    }
+    const close = target.closest<HTMLElement>('[data-tab-close]');
+    if (close?.dataset.tabClose) {
+      closeTab(close.dataset.tabClose);
+      return;
+    }
+    const tab = target.closest<HTMLElement>('[data-tab]');
+    if (tab?.dataset.tab) activateTab(tab.dataset.tab);
   });
 
   filterInput.addEventListener('input', () => filterNav(filterInput.value));
@@ -593,9 +852,11 @@ export function createDocsView(root: HTMLElement): DocsHandle {
         mode = 'doc';
         window.addEventListener('scroll', onScroll, { passive: true });
       }
-      updatePager(0);
-      activeLink(sectionEls[0]?.id ?? '');
-      window.requestAnimationFrame(syncActiveSection);
+      if (view === 'doc') {
+        updatePager(0);
+        activeLink(sectionEls[0]?.id ?? '');
+        window.requestAnimationFrame(syncActiveSection);
+      }
     },
     close(): void {
       if (!opened) return;
