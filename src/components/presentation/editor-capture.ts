@@ -34,7 +34,8 @@ export type SlideBlock =
     }
   | { id: string; kind: 'image'; src: string; caption: string; card?: SlideCard }
   | { id: string; kind: 'video'; url: string }
-  | { id: string; kind: 'mermaid'; code: string; svg: string; card?: SlideCard };
+  | { id: string; kind: 'mermaid'; code: string; svg: string; card?: SlideCard }
+  | { id: string; kind: 'background'; src: string; dim?: number };
 
 export type SlideDraft = {
   title: string;
@@ -214,7 +215,7 @@ function cardBlockHtml(card: SlideCard): string {
 function imageBlockHtml(block: Extract<SlideBlock, { kind: 'image' }>): string {
   if (block.card?.enabled) return cardBlockHtml(block.card);
   const caption = block.caption
-    ? `<figcaption style="margin-top:8px;font-size:15px;color:#6a6a61;text-align:center">${escapeHtml(block.caption)}</figcaption>`
+    ? `<figcaption style="margin-top:8px;font-size:15px;color:#9FB3C8;text-align:center">${escapeHtml(block.caption)}</figcaption>`
     : '';
   return `<figure style="margin:0;display:flex;flex-direction:column;align-items:center;min-height:0"><img src="${block.src}" alt="" style="max-width:100%;max-height:430px;object-fit:contain;border-radius:10px;display:block" />${caption}</figure>`;
 }
@@ -241,15 +242,31 @@ function videoPosterHtml(block: Extract<SlideBlock, { kind: 'video' }>): string 
 
 function mermaidBlockHtml(block: Extract<SlideBlock, { kind: 'mermaid' }>): string {
   if (!block.svg) {
-    return `<div style="padding:24px;border:1px dashed #d7d7cc;border-radius:10px;color:#8a8a80;font-size:15px">Diagrama vazio — cole um código Mermaid.</div>`;
+    return `<div style="padding:24px;border:1px dashed #1F3A4D;border-radius:10px;color:#8FA6B8;font-size:15px">Diagrama vazio — cole um código Mermaid.</div>`;
   }
   if (block.card?.enabled) return cardBlockHtml(block.card);
   return `<div style="display:flex;justify-content:center;align-items:center;max-height:560px;overflow:hidden">${block.svg}</div>`;
 }
 
+/** Full-bleed image behind the sheet content, optionally veiled for contrast. */
+function backgroundBlockHtml(block: Extract<SlideBlock, { kind: 'background' }>): string {
+  if (!block.src) return '';
+  const dim = Math.min(0.85, Math.max(0, block.dim ?? 0));
+  const image = `<img src="${escapeHtml(block.src)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0" />`;
+  const veil =
+    dim > 0
+      ? `<div style="position:absolute;inset:0;background:rgba(11,17,24,${dim});z-index:0"></div>`
+      : '';
+  return image + veil;
+}
+
 /** The full 1440x900 sheet markup, inline-styled so it captures reliably. */
 export function buildSlideMarkup(draft: SlideDraft): string {
+  const background = draft.blocks.find(
+    (block): block is Extract<SlideBlock, { kind: 'background' }> => block.kind === 'background',
+  );
   const blocks = draft.blocks
+    .filter((block) => block.kind !== 'background')
     .map((block) => {
       if (block.kind === 'text') return textBlockHtml(block);
       if (block.kind === 'image') return imageBlockHtml(block);
@@ -260,14 +277,17 @@ export function buildSlideMarkup(draft: SlideDraft): string {
 
   const header = [
     draft.title
-      ? `<h1 style="margin:0;font-size:46px;line-height:1.1;font-weight:700;color:#171717;letter-spacing:-0.02em">${escapeHtml(draft.title)}</h1>`
+      ? `<h1 style="margin:0;font-size:46px;line-height:1.1;font-weight:700;color:#F2F7FC;letter-spacing:-0.02em">${escapeHtml(draft.title)}</h1>`
       : '',
     draft.subtitle
-      ? `<p style="margin:0;font-size:21px;line-height:1.5;color:#52524a">${escapeHtml(draft.subtitle)}</p>`
+      ? `<p style="margin:0;font-size:21px;line-height:1.5;color:#9FB3C8">${escapeHtml(draft.subtitle)}</p>`
       : '',
   ].join('');
 
-  return `<div style="box-sizing:border-box;width:${CAPTURE_W}px;height:${CAPTURE_H}px;padding:64px 76px;background:#ffffff;color:#1f1f1b;font-family:Inter, ui-sans-serif, system-ui, sans-serif;display:flex;flex-direction:column;gap:22px;overflow:hidden">${header}${blocks}</div>`;
+  const content = `<div style="position:relative;z-index:1;display:flex;flex-direction:column;gap:22px;min-height:0">${header}${blocks}</div>`;
+  const bg = background ? backgroundBlockHtml(background) : '';
+
+  return `<div style="position:relative;box-sizing:border-box;width:${CAPTURE_W}px;height:${CAPTURE_H}px;padding:64px 76px;background:#0B1118;color:#F2F7FC;font-family:Inter, ui-sans-serif, system-ui, sans-serif;overflow:hidden">${bg}${content}</div>`;
 }
 
 /** Rasterise the draft into a carousel sheet; keeps the video embed for live playback. */
@@ -290,7 +310,7 @@ export async function captureDraft(draft: SlideDraft): Promise<PaperCurlItem> {
       height: CAPTURE_H,
       pixelRatio: 1.5,
       quality: 0.92,
-      backgroundColor: '#ffffff',
+      backgroundColor: '#0B1118',
       cacheBust: true,
       fontEmbedCSS: '',
     });
@@ -299,7 +319,11 @@ export async function captureDraft(draft: SlideDraft): Promise<PaperCurlItem> {
       (block): block is Extract<SlideBlock, { kind: 'video' }> => block.kind === 'video',
     );
     const embed = videoBlock ? parseVideoUrl(videoBlock.url) : null;
-    const title = draft.title.trim() || 'Slide criado';
+    // A sheet built from a background capture keeps the slide's original
+    // metadata (title/caption) instead of inventing a generic one: the deck
+    // restores the captured values when the edit is saved.
+    const hasBackground = draft.blocks.some((block) => block.kind === 'background');
+    const title = draft.title.trim() || (hasBackground ? undefined : 'Slide criado');
     const firstText = draft.blocks.find(
       (block): block is Extract<SlideBlock, { kind: 'text' }> => block.kind === 'text',
     );
@@ -338,7 +362,7 @@ export async function captureDraft(draft: SlideDraft): Promise<PaperCurlItem> {
       id: nextSlideId(),
       src,
       title,
-      caption: draft.subtitle.trim() || firstText?.text.trim().slice(0, 80) || 'Slide criado',
+      caption: draft.subtitle.trim() || firstText?.text.trim().slice(0, 80) || (hasBackground ? undefined : 'Slide criado'),
       alt: title,
       video: embed ?? undefined,
       diagrams: diagrams.length > 0 ? diagrams : undefined,

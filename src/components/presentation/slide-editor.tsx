@@ -20,6 +20,8 @@ export type SlideEditorProps = {
   onSave: (item: PaperCurlItem) => void;
   /** When present the editor reopens this draft instead of starting empty. */
   initial?: SlideDraft;
+  /** True when the deck is editing an existing slide rather than adding one. */
+  editing?: boolean;
 };
 
 /** Sheet content width in px (1440 minus the 76px side padding twice). */
@@ -60,7 +62,7 @@ const DEFAULT_TEXT: SlideBlock = {
   text: '',
   font: FONT_OPTIONS[0].value,
   size: 24,
-  color: '#1f1f1b',
+  color: '#F2F7FC',
   align: 'left',
   bold: false,
   italic: false,
@@ -85,7 +87,7 @@ function loadMermaid(): Promise<MermaidLib> {
 
 let mermaidSeq = 0;
 
-export default function SlideEditor({ onClose, onSave, initial }: SlideEditorProps) {
+export default function SlideEditor({ onClose, onSave, initial, editing = false }: SlideEditorProps) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [subtitle, setSubtitle] = useState(initial?.subtitle ?? '');
   const [blocks, setBlocks] = useState<SlideBlock[]>(() =>
@@ -130,7 +132,15 @@ export default function SlideEditor({ onClose, onSave, initial }: SlideEditorPro
     if (kind === 'text') setBlocks((c) => [...c, { ...DEFAULT_TEXT, id: nextId() }]);
     else if (kind === 'image') setBlocks((c) => [...c, { id: nextId(), kind: 'image', src: '', caption: '' }]);
     else if (kind === 'video') setBlocks((c) => [...c, { id: nextId(), kind: 'video', url: '' }]);
-    else setBlocks((c) => [...c, { id: nextId(), kind: 'mermaid', code: '', svg: '' }]);
+    else if (kind === 'background') {
+      // Only one background per sheet: replace it instead of stacking a second.
+      setBlocks((current) => {
+        const background: SlideBlock = { id: nextId(), kind: 'background', src: '', dim: 0 };
+        return current.some((b) => b.kind === 'background')
+          ? current.map((b) => (b.kind === 'background' ? background : b))
+          : [background, ...current];
+      });
+    } else setBlocks((c) => [...c, { id: nextId(), kind: 'mermaid', code: '', svg: '' }]);
   };
 
   const removeBlock = (id: string): void => setBlocks((current) => current.filter((b) => b.id !== id));
@@ -146,7 +156,7 @@ export default function SlideEditor({ onClose, onSave, initial }: SlideEditorPro
     });
   };
 
-  const onImageFile = (block: Extract<SlideBlock, { kind: 'image' }>, file: File | undefined): void => {
+  const onImageFile = (block: { id: string }, file: File | undefined): void => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
@@ -285,7 +295,15 @@ export default function SlideEditor({ onClose, onSave, initial }: SlideEditorPro
     <div className="se-block" key={block.id}>
       <div className="se-block-head">
         <span className="se-block-kind">
-          {block.kind === 'text' ? 'Texto' : block.kind === 'image' ? 'Imagem' : block.kind === 'video' ? 'Vídeo' : 'Mermaid'}
+          {block.kind === 'text'
+            ? 'Texto'
+            : block.kind === 'image'
+              ? 'Imagem'
+              : block.kind === 'video'
+                ? 'Vídeo'
+                : block.kind === 'mermaid'
+                  ? 'Mermaid'
+                  : 'Fundo'}
         </span>
         <div className="se-block-tools">
           <button type="button" onClick={() => moveBlock(block.id, -1)} disabled={index === 0} aria-label="Mover bloco para cima">↑</button>
@@ -353,6 +371,32 @@ export default function SlideEditor({ onClose, onSave, initial }: SlideEditorPro
         </div>
       ) : null}
 
+      {block.kind === 'background' ? (
+        <div className="se-fields">
+          <div className="se-image-pick">
+            <label className="se-upload">
+              {block.src ? 'Trocar imagem' : 'Escolher imagem'}
+              <input type="file" accept="image/*" hidden onChange={(e) => onImageFile(block, e.currentTarget.files?.[0])} />
+            </label>
+            {block.src ? <img className="se-thumb" src={block.src} alt="" /> : <span className="se-hint">Nenhuma imagem escolhida.</span>}
+          </div>
+          <label className="se-field">
+            <span>Escurecer imagem: {Math.round((block.dim ?? 0) * 100)}%</span>
+            <input
+              type="range"
+              min={0}
+              max={85}
+              step={5}
+              value={Math.round((block.dim ?? 0) * 100)}
+              onChange={(e) => patchBlock(block.id, { dim: Number(e.currentTarget.value) / 100 })}
+            />
+          </label>
+          <button type="button" className="se-canvas-btn" onClick={() => removeBlock(block.id)}>
+            Remover fundo
+          </button>
+        </div>
+      ) : null}
+
       {block.kind === 'video' ? (
         <div className="se-fields">
           <label className="se-field">
@@ -391,9 +435,9 @@ export default function SlideEditor({ onClose, onSave, initial }: SlideEditorPro
 
   return (
     <div className="se-modal" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
-      <div className="se-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-label={initial ? 'Editar slide' : 'Adicionar slide'}>
+      <div className="se-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-label={editing ? 'Editar slide' : 'Adicionar slide'}>
         <header className="se-head">
-          <h2>{initial ? 'Editar slide' : 'Adicionar slide'}</h2>
+          <h2>{editing ? 'Editar slide' : 'Adicionar slide'}</h2>
           <button type="button" className="se-close" onClick={onClose} disabled={saving} aria-label="Fechar">×</button>
         </header>
 
@@ -414,6 +458,7 @@ export default function SlideEditor({ onClose, onSave, initial }: SlideEditorPro
               <button type="button" onClick={() => addBlock('image')}>+ Imagem</button>
               <button type="button" onClick={() => addBlock('video')}>+ Vídeo</button>
               <button type="button" onClick={() => addBlock('mermaid')}>+ Mermaid</button>
+              <button type="button" onClick={() => addBlock('background')}>+ Fundo</button>
             </div>
 
             <div className="se-blocks">
@@ -440,7 +485,7 @@ export default function SlideEditor({ onClose, onSave, initial }: SlideEditorPro
           <div className="se-foot-actions">
             <button type="button" className="se-btn ghost" onClick={onClose} disabled={saving}>Cancelar</button>
             <button type="button" className="se-btn" onClick={handleSave} disabled={saving}>
-              {saving ? 'Gerando…' : initial ? 'Salvar alterações' : 'Adicionar à apresentação'}
+              {saving ? 'Gerando…' : editing ? 'Salvar alterações' : 'Adicionar à apresentação'}
             </button>
           </div>
         </footer>

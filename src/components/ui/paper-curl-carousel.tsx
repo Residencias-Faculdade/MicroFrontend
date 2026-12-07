@@ -347,7 +347,7 @@ const CSS =
   ".pcc-canvas,.pcc-fallback{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none}" +
   ".pcc-canvas{transition:opacity 400ms ease}" +
   ".pcc-fallback{object-fit:cover}" +
-  ".pcc-static{object-fit:contain;background:#fff;animation:pcc-fade 240ms ease both}" +
+  ".pcc-static{object-fit:contain;background:transparent;animation:pcc-fade 240ms ease both}" +
   ".pcc-rail{display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px;flex-shrink:0;" +
   "padding:0 16px 0 24px;border-top:1px solid var(--color-border,#E4E4E4)}" +
   ".pcc-caption{display:flex;align-items:baseline;gap:20px;min-width:0;font-size:15px;line-height:20px}" +

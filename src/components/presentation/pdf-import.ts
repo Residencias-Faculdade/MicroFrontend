@@ -19,9 +19,39 @@ function composePage(pageCanvas: HTMLCanvasElement): string {
   out.height = OUT_H;
   const ctx = out.getContext('2d');
   if (!ctx) return '';
-  // A page smaller than the frame is centred on a white sheet rather than
-  // stretched, so nothing is cropped or distorted ("cabe certinho").
-  ctx.fillStyle = '#ffffff';
+  // A page smaller than the frame is centred on a sheet whose colour matches
+  // the page's own corners, so a dark deck does not gain white bands.
+  let frame = '#ffffff';
+  try {
+    const pageCtx = pageCanvas.getContext('2d');
+    if (pageCtx) {
+      const w = pageCanvas.width;
+      const h = pageCanvas.height;
+      const points: Array<[number, number]> = [
+        [1, 1],
+        [Math.max(0, w - 2), 1],
+        [1, Math.max(0, h - 2)],
+        [Math.max(0, w - 2), Math.max(0, h - 2)],
+      ];
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (const [px, py] of points) {
+        const sample = pageCtx.getImageData(px, py, 1, 1).data;
+        r += sample[0] ?? 0;
+        g += sample[1] ?? 0;
+        b += sample[2] ?? 0;
+      }
+      const hex = (value: number): string =>
+        Math.round(value / points.length)
+          .toString(16)
+          .padStart(2, '0');
+      frame = `#${hex(r)}${hex(g)}${hex(b)}`;
+    }
+  } catch {
+    frame = '#ffffff';
+  }
+  ctx.fillStyle = frame;
   ctx.fillRect(0, 0, OUT_W, OUT_H);
   const x = (OUT_W - pageCanvas.width) / 2;
   const y = (OUT_H - pageCanvas.height) / 2;

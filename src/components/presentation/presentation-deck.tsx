@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEv
 import PaperCurlCarousel, { type PaperCurlItem } from '@/components/ui/paper-curl-carousel';
 import SlideEditor from '@/components/presentation/slide-editor';
 import SlideOrder from '@/components/presentation/slide-order';
+import { cloneSlideDraft, type SlideDraft } from '@/components/presentation/editor-capture';
 import {
   createRoomCode,
   isLocalHost,
@@ -134,6 +135,7 @@ export default function PresentationDeck({
   const [fullscreen, setFullscreen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editingDraft, setEditingDraft] = useState<SlideDraft | null>(null);
   const [orderOpen, setOrderOpen] = useState(false);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [canvasOpen, setCanvasOpen] = useState(false);
@@ -494,21 +496,42 @@ export default function PresentationDeck({
 
   const openAddSlide = (): void => {
     setEditingIndex(null);
+    setEditingDraft(null);
     setEditorOpen(true);
   };
 
   const openEditSlide = (target: number): void => {
     const item = deck[target];
-    if (!item?.draft) return;
+    if (!item) return;
     setEditingIndex(target);
+    setEditingDraft(
+      item.draft
+        ? cloneSlideDraft(item.draft)
+        : {
+            title: '',
+            subtitle: '',
+            blocks: [{ id: `bg-${Date.now()}`, kind: 'background', src: item.src, dim: 0 }],
+          },
+    );
     setEditorOpen(true);
   };
 
   const handleSaveSlide = (item: PaperCurlItem): void => {
     if (editingIndex !== null && editingIndex >= 0 && editingIndex < deck.length) {
-      // Replace in place: editing must not grow the deck.
+      // Replace in place: editing must not grow the deck. Keep the captured
+      // slide's metadata (rail title, whiteboard diagram, card hit area).
+      const prev = deck[editingIndex];
       const next = [...deck];
-      next[editingIndex] = item;
+      next[editingIndex] = {
+        ...item,
+        id: item.id ?? prev?.id,
+        title: item.title || prev?.title,
+        caption: item.caption || prev?.caption,
+        alt: item.alt || prev?.alt,
+        video: prev?.video,
+        diagrams: prev?.diagrams,
+        canvasSpot: prev?.canvasSpot,
+      };
       commitDeck(next);
       setIndex(editingIndex);
     } else {
@@ -518,6 +541,7 @@ export default function PresentationDeck({
     }
     setEditorOpen(false);
     setEditingIndex(null);
+    setEditingDraft(null);
   };
 
   const handleReorder = (next: PaperCurlItem[]): void => {
@@ -590,7 +614,6 @@ export default function PresentationDeck({
             onClick={() => openEditSlide(index)}
             aria-label="Editar slide atual"
             title="Editar slide atual"
-            disabled={!currentItem?.draft}
           >
             {ICON_PENCIL}
           </button>
@@ -684,7 +707,7 @@ export default function PresentationDeck({
             <PaperCurlCarousel
               items={deck}
               height={fullscreen ? '100%' : 'auto'}
-              paper={fullscreen ? '#EDEEE9' : '#ffffff'}
+              paper="#0B1118"
               effect={fullscreen}
               autoplay={autoplay}
               loop
@@ -899,10 +922,13 @@ export default function PresentationDeck({
 
       {editorOpen ? (
         <SlideEditor
-          initial={editingIndex !== null ? deck[editingIndex]?.draft : undefined}
+          key={editingIndex ?? 'new'}
+          initial={editingDraft ?? undefined}
+          editing={editingIndex !== null}
           onClose={() => {
             setEditorOpen(false);
             setEditingIndex(null);
+            setEditingDraft(null);
           }}
           onSave={handleSaveSlide}
         />

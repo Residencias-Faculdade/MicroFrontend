@@ -1,3 +1,5 @@
+import { mermaidFigure } from './diagrams';
+
 export type DocSection = {
   id: string;
   group: string;
@@ -24,212 +26,13 @@ function callout(tipo: 'info' | 'ok' | 'warn', titulo: string, texto: string): s
   return `<div class="callout ${tipo}">${icone}<p><strong>${titulo}</strong>${texto}</p></div>`;
 }
 
-function svgTopologia(): string {
-  const dominio = (fx: number, rotulo: string, tag: string, sub: string) => {
-    const cx = fx + 225;
-    return `
-      <g>
-        <rect x="${fx}" y="190" width="450" height="330" rx="14" class="dg-frame"/>
-        <text x="${fx + 18}" y="213" class="dg-frame-label">${rotulo}</text>
-        <rect x="${fx + 24}" y="228" width="402" height="60" rx="10" class="dg-node"/>
-        <text x="${fx + 42}" y="252" class="dg-title">Web Component</text>
-        <text x="${fx + 42}" y="271" class="dg-sub">${tag}</text>
-        <path d="M${cx} 288 V326" class="dg-edge" marker-end="url(#dg1-arrow)"/>
-        <text x="${cx + 10}" y="311" class="dg-label">GET /api do domínio</text>
-        <rect x="${fx + 24}" y="326" width="402" height="64" rx="10" class="dg-node accent"/>
-        <text x="${fx + 42}" y="351" class="dg-title">Mini-backend do domínio</text>
-        <text x="${fx + 42}" y="370" class="dg-sub">${sub}</text>
-        <path d="M${cx} 390 V434" class="dg-edge" marker-end="url(#dg1-arrow)"/>
-        <text x="${cx + 10}" y="415" class="dg-label">persiste DTO</text>
-        <ellipse cx="${cx}" cy="438" rx="76" ry="8" fill="#eaf1fb" stroke="#c6d9f6"/>
-        <path d="M${cx - 76} 438 V488 A76 8 0 0 0 ${cx + 76} 488 V438" fill="#fbfdff" stroke="#c6d9f6"/>
-        <ellipse cx="${cx}" cy="438" rx="76" ry="8" fill="none" stroke="#c6d9f6"/>
-        <text x="${cx}" y="468" text-anchor="middle" class="dg-title" font-size="11">Storage isolado</text>
-        <text x="${cx}" y="484" text-anchor="middle" class="dg-sub">${tag.includes('gateway') ? 'estado do cluster k3s' : 'json-server do squad'}</text>
-      </g>`;
-  };
-
-  return `
-  <figure class="diagram">
-    <figcaption>Topologia da plataforma · ADR 001</figcaption>
-    <svg viewBox="0 0 940 540" role="img" aria-label="Diagrama de topologia: usuário, Nginx, App Shell e Keycloak no centro, com domínios isolados contendo Web Component, mini-backend e storage próprio.">
-      <defs>
-        <marker id="dg1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#8ba6c6"/></marker>
-        <marker id="dg1-arrow-strong" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#1351b4"/></marker>
-        <marker id="dg1-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#8ba6c6"/></marker>
-      </defs>
-
-      <rect x="20" y="16" width="900" height="140" rx="16" class="dg-frame"/>
-      <text x="38" y="39" class="dg-frame-label">Plataforma central</text>
-
-      <rect x="44" y="56" width="116" height="52" rx="26" class="dg-node"/>
-      <text x="102" y="79" text-anchor="middle" class="dg-title">Usuário</text>
-      <text x="102" y="95" text-anchor="middle" class="dg-sub">sessão única</text>
-
-      <path d="M160 82 H208" class="dg-edge" marker-end="url(#dg1-arrow)"/>
-      <text x="184" y="73" text-anchor="middle" class="dg-label">HTTPS</text>
-
-      <rect x="210" y="52" width="200" height="60" rx="10" class="dg-node"/>
-      <text x="228" y="77" class="dg-title">Nginx</text>
-      <text x="228" y="95" class="dg-sub">estáticos · proxy /mfe · /api</text>
-
-      <path d="M410 82 H460" class="dg-edge" marker-end="url(#dg1-arrow)"/>
-      <text x="435" y="73" text-anchor="middle" class="dg-label">estático</text>
-
-      <rect x="462" y="52" width="200" height="60" rx="10" class="dg-node dark"/>
-      <text x="480" y="77" class="dg-title light">App Shell</text>
-      <text x="480" y="95" class="dg-sub light">menu · rotas · sessão</text>
-
-      <path d="M662 82 H712" class="dg-edge" marker-end="url(#dg1-arrow)" marker-start="url(#dg1-arrow-start)"/>
-      <text x="687" y="73" text-anchor="middle" class="dg-label">SSO</text>
-
-      <rect x="714" y="52" width="190" height="60" rx="10" class="dg-node accent"/>
-      <text x="732" y="77" class="dg-title">Keycloak</text>
-      <text x="732" y="95" class="dg-sub">OIDC · PKCE S256</text>
-
-      <path d="M562 112 V172 H245 V226" class="dg-edge strong" marker-end="url(#dg1-arrow-strong)"/>
-      <text x="392" y="165" text-anchor="middle" class="dg-label accent">injeta tag + contexto</text>
-      <path d="M562 112 V164 H760 V226" class="dg-edge strong" marker-end="url(#dg1-arrow-strong)"/>
-      <text x="682" y="157" text-anchor="middle" class="dg-label accent">injeta tag + contexto</text>
-
-      ${dominio(20, 'Domínio isolado · squad gateway', 'apicenter-gateway-list', 'DTO enxuto · cache de 3 s')}
-      ${dominio(470, 'Domínio isolado · squad web component', 'mfe-project-list', 'DTO próprio do domínio')}
-
-      <text x="470" y="535" text-anchor="middle" class="dg-sub">Cada domínio tem deploy, pipeline e storage próprios — sem escrita cruzada e sem transação distribuída.</text>
-    </svg>
-    <div class="diagram-legend">
-      <span><i></i> entrega estática / chamada HTTP</span>
-      <span><i class="dashed"></i> fronteira de domínio</span>
-      <span><i class="fill"></i> componente com storage isolado</span>
-    </div>
-  </figure>`;
-}
-
-function svgIngestao(): string {
-  return `
-  <figure class="diagram">
-    <figcaption>Fluxo de ingestão e consulta · ADR 002</figcaption>
-    <svg viewBox="0 0 940 560" role="img" aria-label="Diagrama de sequência: o cluster envia POST para o backend do gateway, que persiste o DTO; o usuário abre o painel, o Web Component consulta GET /api/gateway/hosts e renderiza a saúde.">
-      <defs>
-        <marker id="dg2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#8ba6c6"/></marker>
-        <marker id="dg2-arrow-strong" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#1351b4"/></marker>
-      </defs>
-
-      <rect x="45" y="14" width="150" height="46" rx="10" class="dg-seq"/>
-      <text x="120" y="34" text-anchor="middle" class="dg-title">Cluster K8s</text>
-      <text x="120" y="49" text-anchor="middle" class="dg-sub">watch de recursos</text>
-
-      <rect x="255" y="14" width="190" height="46" rx="10" class="dg-seq active"/>
-      <text x="350" y="34" text-anchor="middle" class="dg-title">Backend do Gateway</text>
-      <text x="350" y="49" text-anchor="middle" class="dg-sub">squad gateway · BFF</text>
-
-      <rect x="515" y="14" width="190" height="46" rx="10" class="dg-seq"/>
-      <text x="610" y="34" text-anchor="middle" class="dg-title">Web Component</text>
-      <text x="610" y="49" text-anchor="middle" class="dg-sub">painel de gateways</text>
-
-      <rect x="745" y="14" width="170" height="46" rx="10" class="dg-seq"/>
-      <text x="830" y="34" text-anchor="middle" class="dg-title">Usuário</text>
-      <text x="830" y="49" text-anchor="middle" class="dg-sub">API Center</text>
-
-      <line x1="120" y1="60" x2="120" y2="540" class="dg-lifeline"/>
-      <line x1="350" y1="60" x2="350" y2="540" class="dg-lifeline"/>
-      <line x1="610" y1="60" x2="610" y2="540" class="dg-lifeline"/>
-      <line x1="830" y1="60" x2="830" y2="540" class="dg-lifeline"/>
-
-      <rect x="40" y="88" width="860" height="140" rx="14" class="dg-frame"/>
-      <text x="58" y="110" class="dg-frame-label">Ingestão assíncrona · push do cluster</text>
-
-      <path d="M120 150 H332" class="dg-edge" marker-end="url(#dg2-arrow)"/>
-      <text x="226" y="142" text-anchor="middle" class="dg-label">1 · POST /api/gateway/ingest</text>
-
-      <rect x="342" y="142" width="14" height="72" rx="4" class="dg-activation"/>
-      <rect x="366" y="158" width="300" height="46" rx="9" class="dg-node accent"/>
-      <text x="380" y="177" class="dg-title" font-size="10.5">Atualiza a persistência local</text>
-      <text x="380" y="192" class="dg-sub">DTO enxuto · 4 atributos</text>
-
-      <rect x="40" y="250" width="860" height="280" rx="14" class="dg-frame"/>
-      <text x="58" y="272" class="dg-frame-label">Consulta síncrona do painel</text>
-
-      <path d="M830 312 H626" class="dg-edge" marker-end="url(#dg2-arrow)"/>
-      <text x="728" y="304" text-anchor="middle" class="dg-label">2 · abre a aba de monitoramento</text>
-
-      <rect x="602" y="304" width="16" height="160" rx="4" class="dg-activation"/>
-      <rect x="342" y="344" width="16" height="92" rx="4" class="dg-activation"/>
-
-      <path d="M602 352 H366" class="dg-edge" marker-end="url(#dg2-arrow)"/>
-      <text x="484" y="344" text-anchor="middle" class="dg-label">3 · GET /api/gateway/hosts</text>
-
-      <path d="M366 400 H602" class="dg-edge dashed" marker-end="url(#dg2-arrow)"/>
-      <text x="484" y="392" text-anchor="middle" class="dg-label">4 · JSON · nome, host, endpoints, status</text>
-
-      <path d="M618 452 H830" class="dg-edge dashed" marker-end="url(#dg2-arrow)"/>
-      <text x="724" y="444" text-anchor="middle" class="dg-label">5 · renderiza a saúde na UI</text>
-    </svg>
-    <div class="diagram-legend">
-      <span><i></i> mensagem síncrona (HTTP)</span>
-      <span><i class="dashed"></i> resposta / atualização de tela</span>
-      <span><i class="fill"></i> período de ativação do participante</span>
-    </div>
-  </figure>`;
-}
-
-function svgPipeline(): string {
-  return `
-  <figure class="diagram">
-    <figcaption>Do sandbox ao bundle puro · ADR 003</figcaption>
-    <svg viewBox="0 0 940 300" role="img" aria-label="Diagrama de fluxo: ambiente local com index.html e Custom Element, esteira de build que descarta a sandbox, e produção com App Shell e Custom Element.">
-      <defs>
-        <marker id="dg3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#8ba6c6"/></marker>
-        <marker id="dg3-arrow-strong" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#1351b4"/></marker>
-      </defs>
-
-      <rect x="20" y="20" width="280" height="240" rx="14" class="dg-frame"/>
-      <text x="38" y="43" class="dg-frame-label">Ambiente local do squad</text>
-      <rect x="42" y="66" width="236" height="58" rx="10" class="dg-node"/>
-      <text x="58" y="90" class="dg-title">index.html local</text>
-      <text x="58" y="107" class="dg-sub">mock de login e menu</text>
-      <path d="M160 124 V164" class="dg-edge" marker-end="url(#dg3-arrow)"/>
-      <text x="170" y="150" class="dg-label">sandbox</text>
-      <rect x="42" y="164" width="236" height="58" rx="10" class="dg-node accent"/>
-      <text x="58" y="188" class="dg-title">Custom Element</text>
-      <text x="58" y="205" class="dg-sub">roda fora do portal</text>
-
-      <rect x="340" y="20" width="250" height="240" rx="14" class="dg-frame"/>
-      <text x="358" y="43" class="dg-frame-label">Esteira CI/CD</text>
-      <rect x="362" y="110" width="206" height="64" rx="10" class="dg-node dark"/>
-      <text x="380" y="136" class="dg-title light">Build</text>
-      <text x="380" y="154" class="dg-sub light">descarta a sandbox</text>
-
-      <rect x="630" y="20" width="290" height="240" rx="14" class="dg-frame"/>
-      <text x="648" y="43" class="dg-frame-label">Servidor estático produtivo</text>
-      <rect x="652" y="56" width="246" height="54" rx="10" class="dg-node"/>
-      <text x="668" y="79" class="dg-title">App Shell real</text>
-      <text x="668" y="96" class="dg-sub">login e menu oficiais</text>
-      <path d="M775 110 V136" class="dg-edge" marker-end="url(#dg3-arrow)"/>
-      <text x="785" y="128" class="dg-label">injeta tag</text>
-      <rect x="652" y="136" width="246" height="58" rx="10" class="dg-node accent"/>
-      <text x="668" y="160" class="dg-title">Custom Element</text>
-      <text x="668" y="177" class="dg-sub">bundle puro em produção</text>
-
-      <path d="M300 150 H338" class="dg-edge strong" marker-end="url(#dg3-arrow-strong)"/>
-      <text x="319" y="141" text-anchor="middle" class="dg-label accent">commit</text>
-      <path d="M590 150 H628" class="dg-edge strong" marker-end="url(#dg3-arrow-strong)"/>
-      <text x="609" y="141" text-anchor="middle" class="dg-label accent">publica</text>
-    </svg>
-    <div class="diagram-legend">
-      <span><i></i> artefato publicado</span>
-      <span><i class="fill"></i> sandbox descartado no build</span>
-      <span>o mesmo componente, dois ambientes</span>
-    </div>
-  </figure>`;
-}
 
 const INTRO = `
   <header class="docs-intro">
     <p class="docs-breadcrumb">Documentação</p>
     <h1>Arquitetura do API Center</h1>
     <p class="docs-intro-lead">
-      Documentação técnica do API Center: App Shell central, Web Components padronizados e
+      Documentação técnica do API Center: APIcenter central, Web Components padronizados e
       backends isolados por domínio. Abaixo estão as decisões registradas, como cada uma foi
       implementada e onde o projeto ainda diverge das ADRs.
     </p>
@@ -264,8 +67,8 @@ export const DOC_SECTIONS: DocSection[] = [
       </p>
       <div class="doc-grid cols-3">
         <div class="doc-card emphasis">
-          <h3>App Shell único</h3>
-          <p>Login, sessão, menu e rotas vivem em um só lugar. O módulo não reimplementa a casca.</p>
+          <h3>APIcenter único</h3>
+          <p>Login, sessão, menu e rotas vivem em um só lugar. O módulo não reimplementa o APIcenter.</p>
         </div>
         <div class="doc-card emphasis">
           <h3>Domínios verticais</h3>
@@ -278,7 +81,7 @@ export const DOC_SECTIONS: DocSection[] = [
       </div>
       <h3>Decisão em uma frase</h3>
       <div class="doc-quote">
-        App Shell centralizado para identidade e navegação; domínios verticais isolados para
+        APIcenter centralizado para identidade e navegação; domínios verticais isolados para
         responsabilidade, dados e implantação.
         <cite>ADR 001 · Topologia Arquitetural da Plataforma</cite>
       </div>
@@ -303,7 +106,7 @@ export const DOC_SECTIONS: DocSection[] = [
       <div class="table-wrap">
         <table class="doc-table">
           <thead>
-            <tr><th>Critério</th><th>Azul/Verde puro<br>microsserviços + SAGA</th><th>Vermelha pura<br>mini-monolito camaleão</th><th>Híbrida escolhida<br>App Shell + BFF isolado</th></tr>
+            <tr><th>Critério</th><th>Azul/Verde puro<br>microsserviços + SAGA</th><th>Vermelha pura<br>mini-monolito camaleão</th><th>Híbrida escolhida<br>APIcenter + BFF isolado</th></tr>
           </thead>
           <tbody>
             <tr><td><strong>Complexidade DevOps</strong></td><td>Altíssima: orquestração e mensageria</td><td>Média no servidor, complexa no roteamento de autenticação</td><td>Baixa: servidor estático no Front e rotas isoladas no Back</td></tr>
@@ -335,26 +138,26 @@ export const DOC_SECTIONS: DocSection[] = [
     id: 'topologia',
     group: 'Arquitetura',
     title: 'Topologia da plataforma',
-    lead: 'Uma casca estática no centro, módulos verticais nas pontas e um único ponto de identidade.',
+    lead: 'O APIcenter no centro, módulos verticais nas pontas e um único ponto de identidade.',
     html: `
       <p>
-        O App Shell é servido como aplicação estática pelo Nginx. Ele é o único responsável por
+        O APIcenter é servido como aplicação estática pelo Nginx. Ele é o único responsável por
         autenticação, sessão, menu global e roteamento. Cada módulo é entregue como um
-        <strong>Custom Element</strong> que o shell instancia no DOM, e cada domínio possui seu próprio
+        <strong>Custom Element</strong> que o APIcenter instancia no DOM, e cada domínio possui seu próprio
         backend de leitura e escrita.
       </p>
-      ${svgTopologia()}
+      ${mermaidFigure('topologia', 'Topologia: APIcenter no centro, cinco domínios verticais nas pontas.')}
       <h3>As quatro fronteiras</h3>
       <ul class="rule-list">
-        <li><strong>Identidade:</strong> só o App Shell conversa com o provedor de identidade. O módulo recebe contexto e token prontos.</li>
-        <li><strong>Navegação:</strong> só o App Shell define menu, rotas e layout global. O módulo não desenha a casca.</li>
+        <li><strong>Identidade:</strong> só o APIcenter conversa com o provedor de identidade. O módulo recebe contexto e token prontos.</li>
+        <li><strong>Navegação:</strong> só o APIcenter define menu, rotas e layout global. O módulo não desenha o APIcenter.</li>
         <li><strong>Dados:</strong> cada domínio tem seu storage. É proibido compartilhar tabelas entre squads.</li>
         <li><strong>Deploy:</strong> cada módulo tem seu repositório, seu pipeline e sua versão. O portal não é reconstruído a cada entrega.</li>
       </ul>
       <h3>Rede e DOM são camadas diferentes</h3>
       <p>
         O Nginx entrega o arquivo <code>.js</code> do módulo como estático. Depois que o navegador
-        registra o Custom Element, o App Shell não precisa pedir o arquivo novamente: ele apenas injeta
+        registra o Custom Element, o APIcenter não precisa pedir o arquivo novamente: ele apenas injeta
         a tag e passa o contexto. Essa distinção evita confundir “quem serve o código” com “quem
         orquestra a tela”.
       </p>
@@ -372,10 +175,10 @@ export const DOC_SECTIONS: DocSection[] = [
     lead: 'Do login à renderização de um domínio, sem acoplamento entre as equipes.',
     html: `
       <div class="timeline">
-        <div class="timeline-item"><span class="timeline-num">1</span><div><strong>Autenticação central</strong><p>O usuário entra pelo App Shell. O provedor de identidade devolve um token com papéis e dados de sessão.</p></div></div>
-        <div class="timeline-item"><span class="timeline-num">2</span><div><strong>Resolução do menu</strong><p>O shell cruza o papel do usuário com as seções permitidas e monta a navegação. O módulo não decide o que o usuário pode acessar.</p></div></div>
+        <div class="timeline-item"><span class="timeline-num">1</span><div><strong>Autenticação central</strong><p>O usuário entra pelo APIcenter. O provedor de identidade devolve um token com papéis e dados de sessão.</p></div></div>
+        <div class="timeline-item"><span class="timeline-num">2</span><div><strong>Resolução do menu</strong><p>O APIcenter cruza o papel do usuário com as seções permitidas e monta a navegação. O módulo não decide o que o usuário pode acessar.</p></div></div>
         <div class="timeline-item"><span class="timeline-num">3</span><div><strong>Carregamento do bundle</strong><p>Ao abrir um módulo, o navegador baixa o <code>.js</code> do Custom Element servido pelo Nginx ou pelo host estático do módulo.</p></div></div>
-        <div class="timeline-item"><span class="timeline-num">4</span><div><strong>Injeção de tag e contexto</strong><p>O shell cria o elemento no DOM e injeta propriedades de sessão, projeto e rota. A partir daqui, o componente é dono da sua tela.</p></div></div>
+        <div class="timeline-item"><span class="timeline-num">4</span><div><strong>Injeção de tag e contexto</strong><p>O APIcenter cria o elemento no DOM e injeta propriedades de sessão, projeto e rota. A partir daqui, o componente é dono da sua tela.</p></div></div>
         <div class="timeline-item"><span class="timeline-num">5</span><div><strong>Chamada ao BFF do domínio</strong><p>O componente envia HTTP com o token para o seu backend. Cada BFF valida, aplica as regras do domínio e responde com um DTO próprio.</p></div></div>
         <div class="timeline-item"><span class="timeline-num">6</span><div><strong>Persistência isolada</strong><p>O BFF grava apenas no seu storage. Não há escrita cruzada nem transação distribuída: cada operação é local e ACID dentro do domínio.</p></div></div>
       </div>
@@ -402,10 +205,10 @@ export const DOC_SECTIONS: DocSection[] = [
     id: 'modulos',
     group: 'Arquitetura',
     title: 'Módulos e contratos',
-    lead: 'O que já está em operação e como cada domínio se conecta ao shell.',
+    lead: 'O que já está em operação e como cada domínio se conecta ao APIcenter.',
     html: `
       <p>
-        Os cinco módulos abaixo são Custom Elements registrados no shell e carregados por um registry
+        Os cinco módulos abaixo são Custom Elements registrados no APIcenter e carregados por um registry
         de micro frontends. Cada um tem seu próprio bundle e seu próprio backend.
       </p>
       <div class="table-wrap">
@@ -442,7 +245,7 @@ export const DOC_SECTIONS: DocSection[] = [
       ${callout(
         'info',
         'Regra de contrato',
-        'O módulo nunca importa o modelo interno de outro domínio. Se precisa de um dado, consome uma rota pública ou navega pelo shell. Banco de outro squad não é contrato.',
+        'O módulo nunca importa o modelo interno de outro domínio. Se precisa de um dado, consome uma rota pública ou navega pelo APIcenter. Banco de outro squad não é contrato.',
       )}
     `,
   },
@@ -455,7 +258,7 @@ export const DOC_SECTIONS: DocSection[] = [
       <p>
         Como cada domínio é dono do seu fluxo de escrita, não existe operação que atravesse dois
         bancos. Isso preserva as garantias locais de ACID e elimina a necessidade de coordenar
-        rollbacks distribuídos. A integração entre domínios acontece por <strong>rota no shell</strong> ou
+        rollbacks distribuídos. A integração entre domínios acontece por <strong>rota no APIcenter</strong> ou
         por <strong>chamada explícita a uma API pública</strong>, nunca por acesso direto ao banco do vizinho.
       </p>
       <div class="doc-grid cols-3">
@@ -508,7 +311,7 @@ export const DOC_SECTIONS: DocSection[] = [
     lead: 'Um único login, um token com contexto e nenhuma tela de autenticação dentro dos módulos.',
     html: `
       <p>
-        A autenticação é centralizada no App Shell com Keycloak, usando Authorization Code Flow com
+        A autenticação é centralizada no APIcenter com Keycloak, usando Authorization Code Flow com
         PKCE S256. O token carrega identidade, papéis e metadados de seção. O módulo recebe o contexto
         pronto e apenas apresenta a interface permitida; ele não implementa login, recuperação de
         senha ou menu global.
@@ -517,7 +320,7 @@ export const DOC_SECTIONS: DocSection[] = [
         <table class="doc-table">
           <thead><tr><th>Camada</th><th>Responsabilidade</th></tr></thead>
           <tbody>
-            <tr><td><strong>App Shell</strong></td><td>Inicia o fluxo OIDC, renova o token, aplica RBAC de navegação e injeta o contexto nos módulos.</td></tr>
+            <tr><td><strong>APIcenter</strong></td><td>Inicia o fluxo OIDC, renova o token, aplica RBAC de navegação e injeta o contexto nos módulos.</td></tr>
             <tr><td><strong>Keycloak</strong></td><td>Autentica, emite JWT e mantém os papéis <code>admin</code> e <code>user</code>.</td></tr>
             <tr><td><strong>Web Component</strong></td><td>Lê o contexto recebido, chama o BFF com o token e renderiza apenas o seu domínio.</td></tr>
             <tr><td><strong>BFF</strong></td><td>Valida o token, aplica autorização do domínio e persiste no storage isolado.</td></tr>
@@ -527,7 +330,7 @@ export const DOC_SECTIONS: DocSection[] = [
       <h3>Regras de conformidade</h3>
       <ul class="rule-list">
         <li>Nenhum módulo publica tela de login, recuperação de senha ou menu lateral global.</li>
-        <li>Credenciais e sessão são obtidas exclusivamente do App Shell, por propriedades, atributos ou eventos.</li>
+        <li>Credenciais e sessão são obtidas exclusivamente do APIcenter, por propriedades, atributos ou eventos.</li>
         <li>Chamadas entre módulos usam contratos explícitos; acesso direto ao banco de outro squad é proibido.</li>
         <li>Segredos de backend não vão para o bundle do navegador; o BFF é a fronteira de confiança.</li>
       </ul>
@@ -542,7 +345,7 @@ export const DOC_SECTIONS: DocSection[] = [
     id: 'adr-001',
     group: 'Decisões',
     title: 'ADR 001 · Topologia arquitetural',
-    lead: 'App Shell centralizado com Web Components e Backends de Domínio Isolado.',
+    lead: 'APIcenter centralizado com Web Components e Backends de Domínio Isolado.',
     html: `
       <div class="adr-head">
         <span class="adr-number">ADR 001</span>
@@ -557,14 +360,14 @@ export const DOC_SECTIONS: DocSection[] = [
       </p>
       <h3>Decisão</h3>
       <div class="doc-quote">
-        Usar uma Arquitetura Híbrida de Plataforma: Application Shell centralizado, Web Components
+        Usar uma Arquitetura Híbrida de Plataforma: APIcenter centralizado, Web Components
         para o Frontend e Backends de Domínio Isolado (BFF) para o Backend. Rejeitar o comportamento
         duplo condicional — aplicação autônoma versus módulo — em tempo de execução.
       </div>
       <div class="adr-meta">
         <div><small>Frontend</small><strong>Web Component por domínio</strong></div>
         <div><small>Backend</small><strong>BFF com storage próprio</strong></div>
-        <div><small>Plataforma</small><strong>App Shell estático</strong></div>
+        <div><small>Plataforma</small><strong>APIcenter estático</strong></div>
       </div>
       <h3>Consequências positivas</h3>
       <ul>
@@ -582,7 +385,7 @@ export const DOC_SECTIONS: DocSection[] = [
       <ul class="rule-list deny">
         <li>Proibido incluir login, gestão de senha ou menu lateral global no pacote de produção do módulo.</li>
         <li>Proibido compartilhar tabelas de banco entre squads.</li>
-        <li>Integração apenas por rota no App Shell ou contrato de API explícito.</li>
+        <li>Integração apenas por rota no APIcenter ou contrato de API explícito.</li>
         <li>Homologação de backend crítico deve preservar a versão estável durante o deploy canário.</li>
       </ul>
     `,
@@ -621,7 +424,7 @@ export const DOC_SECTIONS: DocSection[] = [
         </table>
       </div>
       <h3>Fluxo aprovado</h3>
-      ${svgIngestao()}
+      ${mermaidFigure('ingestao', 'Ingestão passiva: o cluster avisa, o BFF persiste, o painel consulta.')}
       <div class="timeline">
         <div class="timeline-item"><span class="timeline-num">1</span><div><strong>Kubernetes observa</strong><p>Um agente nativo acompanha os recursos do cluster e detecta mudança real de estado.</p></div></div>
         <div class="timeline-item"><span class="timeline-num">2</span><div><strong>Push para o BFF</strong><p><code>POST /api/gateway/ingest</code> leva o DTO atualizado ao backend do domínio.</p></div></div>
@@ -662,11 +465,11 @@ export const DOC_SECTIONS: DocSection[] = [
         Usar Custom Elements da W3C e um ambiente de sandbox local descartado no build. O artefato de
         produção contém exclusivamente o Custom Element.
       </div>
-      ${svgPipeline()}
+      ${mermaidFigure('pipeline', 'Sandbox fora do build: o artefato publicado é só o Custom Element.')}
       <div class="doc-grid cols-2">
         <div class="doc-card">
           <h3>Desenvolvimento</h3>
-          <p>O repositório inclui um <code>index.html</code> local que simula o shell e injeta propriedades falsas, como um JWT de teste. O squad roda e testa o componente fora do API Center.</p>
+          <p>O repositório inclui um <code>index.html</code> local que simula o APIcenter e injeta propriedades falsas, como um JWT de teste. O squad roda e testa o componente fora do API Center.</p>
         </div>
         <div class="doc-card">
           <h3>Produção</h3>
@@ -678,7 +481,7 @@ export const DOC_SECTIONS: DocSection[] = [
           <thead><tr><th>Conformidade</th><th>Regra</th></tr></thead>
           <tbody>
             <tr><td>Prefixo</td><td>Todo micro frontend deve usar o prefixo <code>apicenter-*</code> para evitar colisão no DOM.</td></tr>
-            <tr><td>Credenciais</td><td>O componente lê o contexto apenas por atributos, propriedades ou eventos repassados pelo shell.</td></tr>
+            <tr><td>Credenciais</td><td>O componente lê o contexto apenas por atributos, propriedades ou eventos repassados pelo APIcenter.</td></tr>
             <tr><td>Build</td><td>Arquivos de sandbox e mock não entram no artefato publicado.</td></tr>
             <tr><td>Escopo de falha</td><td>Uma falha de interface afeta apenas o pacote daquele componente.</td></tr>
           </tbody>
@@ -692,7 +495,7 @@ export const DOC_SECTIONS: DocSection[] = [
       ${callout(
         'warn',
         'Custo de disciplina',
-        'Se o contrato de propriedades do shell mudar, o sandbox local precisa acompanhar. É um custo de manutenção, não de runtime.',
+        'Se o contrato de propriedades do APIcenter mudar, o sandbox local precisa acompanhar. É um custo de manutenção, não de runtime.',
       )}
     `,
   },
@@ -713,14 +516,14 @@ export const DOC_SECTIONS: DocSection[] = [
           <tbody>
             <tr>
               <td><strong>Topologia</strong></td>
-              <td>App Shell + BFFs isolados</td>
-              <td>Shell, Web Components e APIs separadas por domínio</td>
+              <td>APIcenter + BFFs isolados</td>
+              <td>APIcenter, Web Components e APIs separadas por domínio</td>
               <td><span class="tag green">Aderente</span></td>
             </tr>
             <tr>
               <td><strong>Identidade</strong></td>
               <td>SSO central, sem login no módulo</td>
-              <td>Keycloak no shell; módulos recebem contexto</td>
+              <td>Keycloak no APIcenter; módulos recebem contexto</td>
               <td><span class="tag green">Aderente</span></td>
             </tr>
             <tr>
@@ -774,7 +577,7 @@ export const DOC_SECTIONS: DocSection[] = [
         <li>Trocar URLs absolutas por caminhos relativos <code>/api/&lt;domínio&gt;</code>, usando o proxy do Nginx como única entrada.</li>
         <li>Implementar o receptor <code>POST /api/gateway/ingest</code> e um agente de observação no cluster, aposentando a leitura sob demanda.</li>
         <li>Separar o contrato público do painel (quatro atributos e saúde) dos dados operacionais internos usados na PoC.</li>
-        <li>Retirar inicialização de autenticação e qualquer casca de aplicação do bundle de produção dos módulos.</li>
+        <li>Retirar inicialização de autenticação e qualquer parte do APIcenter do bundle de produção dos módulos.</li>
       </ul>
       ${callout(
         'info',
@@ -790,14 +593,14 @@ export const DOC_SECTIONS: DocSection[] = [
     lead: 'Docker Compose para a plataforma e k3d para o plano de controle dos gateways.',
     html: `
       <p>
-        O ambiente local sobe todos os serviços com Docker Compose. O shell é servido por Nginx, que
+        O ambiente local sobe todos os serviços com Docker Compose. O APIcenter é servido por Nginx, que
         também faz proxy dos módulos e das APIs. O Keycloak roda com o realm <code>atividadengx</code>.
       </p>
       <div class="table-wrap">
         <table class="doc-table">
           <thead><tr><th>Serviço</th><th>Porta</th><th>Papel</th></tr></thead>
           <tbody>
-            <tr><td>Shell</td><td><code>3000</code></td><td>App Shell, login e orquestração dos módulos</td></tr>
+            <tr><td>APIcenter</td><td><code>3000</code></td><td>APIcenter, login e orquestração dos módulos</td></tr>
             <tr><td>Members / Projects / Tags / Posts</td><td><code>4201–4204</code></td><td>Interfaces isoladas dos módulos</td></tr>
             <tr><td>Gateway UI</td><td><code>4205</code></td><td>Painel paginado com status e botão de teste</td></tr>
             <tr><td>APIs de domínio</td><td><code>3002 / 1080 / 1083</code></td><td>json-server isolado por domínio</td></tr>
@@ -852,7 +655,7 @@ curl -s http://localhost:4000/v1/gateways/status</code></pre>
       <div class="doc-grid cols-2">
         <div class="doc-card emphasis">
           <h3>Raio de impacto controlado</h3>
-          <p>Um módulo com defeito cai sozinho. O shell continua servindo os demais e o pipeline de um squad não bloqueia os outros.</p>
+          <p>Um módulo com defeito cai sozinho. O APIcenter continua servindo os demais e o pipeline de um squad não bloqueia os outros.</p>
         </div>
         <div class="doc-card emphasis">
           <h3>Times em paralelo</h3>
@@ -879,7 +682,7 @@ curl -s http://localhost:4000/v1/gateways/status</code></pre>
         <table class="doc-table">
           <thead><tr><th>Risco</th><th>Mitigação</th></tr></thead>
           <tbody>
-            <tr><td>Shell estático como ponto único</td><td>CDN, múltiplas zonas, cache agressivo de assets e monitoração de disponibilidade.</td></tr>
+            <tr><td>APIcenter estático como ponto único</td><td>CDN, múltiplas zonas, cache agressivo de assets e monitoração de disponibilidade.</td></tr>
             <tr><td>Deriva de contrato entre squads</td><td>Especificação versionada, testes de contrato no CI e mocks gerados a partir do OpenAPI.</td></tr>
             <tr><td>Muitos módulos sem padrão</td><td>Conformidade de prefixo, DTO, sandbox descartado e revisão arquitetural por ADR.</td></tr>
             <tr><td>Complexidade de operação do cluster</td><td>RBAC mínimo, cache de leitura, manifests versionados e scripts de subida e derrubada.</td></tr>
@@ -903,13 +706,13 @@ curl -s http://localhost:4000/v1/gateways/status</code></pre>
         <table class="doc-table">
           <thead><tr><th>Camada</th><th>Tecnologia</th><th>Papel</th></tr></thead>
           <tbody>
-            <tr><td>Shell</td><td>Vite 6 + TypeScript</td><td>App Shell, registry de módulos e roteamento</td></tr>
+            <tr><td>APIcenter</td><td>Vite 6 + TypeScript</td><td>APIcenter, registry de módulos e roteamento</td></tr>
             <tr><td>Módulos</td><td>Angular Elements</td><td>Custom Elements empacotados por squad</td></tr>
             <tr><td>Identidade</td><td>Keycloak 26.2 · OIDC · PKCE S256</td><td>SSO, JWT e papéis</td></tr>
             <tr><td>APIs locais</td><td>json-server · Node/Express</td><td>BFFs e contratos REST</td></tr>
             <tr><td>Orquestração local</td><td>Docker Compose · Nginx</td><td>Serviços, proxy e arquivos estáticos</td></tr>
             <tr><td>Cluster</td><td>k3d · k3s · kubectl</td><td>Deployments, Services, RBAC e saúde real</td></tr>
-            <tr><td>Publicação</td><td>Vercel</td><td>Shell e módulos estáticos em modo demonstração</td></tr>
+            <tr><td>Publicação</td><td>Vercel</td><td>APIcenter e módulos estáticos em modo demonstração</td></tr>
           </tbody>
         </table>
       </div>
@@ -936,236 +739,226 @@ export const INTRO_HTML = INTRO;
 export const SLIDES: Slide[] = [
   {
     tone: 'title',
-    kicker: 'API Center · Arquitetura da plataforma',
-    title: 'Uma plataforma que cresce por adição, não por acoplamento.',
-    lead: 'App Shell centralizado, domínios verticais e contratos explícitos para sustentar seis squads por semestre sem monolito e sem SAGA.',
+    kicker: 'Squad 07 · RiseUp 2026.1 · SEFAZ-SE',
+    title: 'Arquitetura modular para o novo sistema da SEFAZ-SE',
+    lead: 'Cinco micro frontends Angular, um APIcenter de identidade e navegação, e a infraestrutura de containers e cluster que sustenta os setores.',
     html: `
       <div class="docs-badges">
         <span class="docs-pill">ADR 001–003 aceitos</span>
-        <span class="docs-pill">5 módulos em operação</span>
-        <span class="docs-pill">Contract-First</span>
-        <span class="docs-pill">Kubernetes local</span>
+        <span class="docs-pill">5 domínios em operação</span>
+        <span class="docs-pill">27 arquivos de teste</span>
+        <span class="docs-pill">GitLab CI</span>
+        <span class="docs-pill">k3s</span>
       </div>
-      <p class="slide-footer-note">Use as setas para navegar · Esc para voltar à documentação</p>
+      <p class="slide-footer-note">Apresentação técnica · 15 minutos · perguntas ao final</p>
+    `,
+  },
+  {
+    kicker: 'Quem somos',
+    title: 'Um semestre, três frentes, cinco domínios entregues.',
+    lead: 'Squad 07 da residência RiseUp, Porto Digital e UNIT com a SEFAZ-SE. Frontend, backend e fullstack trabalhando por contrato.',
+    html: `
+      <div class="doc-grid cols-3">
+        <div class="doc-stat"><strong>5</strong><span>micro frontends Angular 21</span></div>
+        <div class="doc-stat"><strong>27</strong><span>arquivos de teste nos domínios</span></div>
+        <div class="doc-stat"><strong>11</strong><span>serviços em containers</span></div>
+      </div>
+      <div class="doc-grid cols-3">
+        <div class="doc-card"><h3>Frontend</h3><p>Componentes, formulários, estados de tela e integração com o APIcenter.</p></div>
+        <div class="doc-card"><h3>Backend</h3><p>BFFs por domínio, contratos REST e persistência isolada.</p></div>
+        <div class="doc-card"><h3>Fullstack</h3><p>Gateway, cluster local, pipeline e observação de saúde.</p></div>
+      </div>
     `,
   },
   {
     kicker: 'O problema',
-    title: 'Seis squads por semestre. Um produto só.',
-    lead: 'O crescimento é previsível, mas o modelo tradicional de compartilhar tudo não acompanha esse ritmo.',
+    title: 'Um deploy para todos os setores cobra juros.',
+    lead: 'O problema não é tecnológico: é o raio de impacto de cada mudança.',
     html: `
+      ${mermaidFigure('acoplamento', 'Artefato único: o CSS de um setor alcança o outro.', true)}
       <div class="doc-grid cols-3">
-        <div class="doc-stat"><strong>6</strong><span>novos squads a cada semestre</span></div>
-        <div class="doc-stat"><strong>3</strong><span>salas: Frontend, Backend e Fullstack</span></div>
-        <div class="doc-stat"><strong>6</strong><span>meses para entregar e integrar</span></div>
+        <div class="doc-card"><h3>Entrega travada</h3><p>Ninguém publica sem o risco de derrubar a entrega dos outros setores.</p></div>
+        <div class="doc-card"><h3>Layout compartilhado</h3><p>A tela de um domínio quebra a de outro por estilo global.</p></div>
+        <div class="doc-card"><h3>Onboarding caro</h3><p>O novo squad precisa entender o sistema inteiro para mudar um botão.</p></div>
       </div>
-      <div class="doc-grid cols-2">
-        <div class="doc-card">
-          <h3>Monolito compartilhado</h3>
-          <p>Um pipeline e um banco para todos. O erro de um squad derruba a entrega dos demais.</p>
-        </div>
-        <div class="doc-card">
-          <h3>Microsserviços puros</h3>
-          <p>Autonomia, mas com consistência eventual, SAGA e custo operacional que não se paga aqui.</p>
-        </div>
-      </div>
-      <p><strong>A restrição real:</strong> manter times paralelos, baixa carga cognitiva e integração previsível ao fim do semestre.</p>
     `,
   },
   {
-    kicker: 'As opções avaliadas',
-    title: 'Três topologias. Uma escolha.',
-    html: `
-      <div class="table-wrap">
-        <table class="doc-table">
-          <thead><tr><th>Critério</th><th>Microsserviços + SAGA</th><th>Mini-monolito camaleão</th><th>Híbrida escolhida</th></tr></thead>
-          <tbody>
-            <tr><td>DevOps</td><td>Altíssima</td><td>Média no servidor</td><td>Baixa</td></tr>
-            <tr><td>Carga cognitiva</td><td>Alta</td><td>Altíssima</td><td>Mínima</td></tr>
-            <tr><td>Dados</td><td>Consistência eventual</td><td>Isolado, mas inviável em salas</td><td>Bounded Context</td></tr>
-            <tr><td>Salas de Front e Back</td><td>Arriscada</td><td>Inviável</td><td>Contract-First</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="callout ok">${ICON_OK}<p><strong>Decisão</strong>App Shell estático + Web Components + BFFs isolados. Sem comportamento condicional e sem transação distribuída.</p></div>
-    `,
-  },
-  {
-    kicker: 'ADR 001',
-    title: 'A plataforma é uma casca. Os domínios são verticais.',
+    kicker: 'A solução',
+    title: 'O APIcenter orquestra. Os domínios são verticais.',
     lead: 'Identidade e navegação no centro; responsabilidade, dados e implantação nas pontas.',
-    html: svgTopologia(),
-  },
-  {
-    kicker: 'Fluxo de execução',
-    title: 'Do login ao domínio, em seis passos.',
     html: `
-      <div class="timeline">
-        <div class="timeline-item"><span class="timeline-num">1</span><div><strong>SSO no App Shell</strong><p>O usuário autentica uma única vez; o token carrega papéis e contexto.</p></div></div>
-        <div class="timeline-item"><span class="timeline-num">2</span><div><strong>Menu por autorização</strong><p>O shell resolve as seções permitidas e monta a navegação.</p></div></div>
-        <div class="timeline-item"><span class="timeline-num">3</span><div><strong>Bundle do módulo</strong><p>O navegador baixa o Custom Element servido como estático.</p></div></div>
-        <div class="timeline-item"><span class="timeline-num">4</span><div><strong>Tag + contexto</strong><p>O shell injeta a tag no DOM e passa sessão, projeto e rota.</p></div></div>
-        <div class="timeline-item"><span class="timeline-num">5</span><div><strong>HTTP para o BFF</strong><p>O componente chama o backend do seu domínio com o token.</p></div></div>
-        <div class="timeline-item"><span class="timeline-num">6</span><div><strong>Storage isolado</strong><p>O BFF grava localmente. Sem escrita cruzada, sem SAGA.</p></div></div>
-      </div>
-    `,
-  },
-  {
-    kicker: 'Contract-First',
-    title: 'A interface entre squads é um contrato, não uma reunião.',
-    lead: 'Frontend simula com OpenAPI; Backend implementa o BFF. As duas salas avançam em paralelo.',
-    html: `
-      <div class="doc-grid cols-3">
-        <div class="doc-card"><h3>1. Especificar</h3><p>O domínio publica rotas, DTOs e códigos de erro em OpenAPI.</p></div>
-        <div class="doc-card"><h3>2. Simular</h3><p>O Front consome mocks derivados do contrato e valida a experiência.</p></div>
-        <div class="doc-card"><h3>3. Integrar</h3><p>O Back entrega o BFF real sem mudar a forma do contrato acordado.</p></div>
-      </div>
-      <p>
-        O DTO é desenhado para a tela do domínio. O Gateway, por exemplo, não importa a entidade de
-        vinte atributos do Backend: ele expõe somente o que o painel precisa.
-      </p>
-      <div class="callout info">${ICON_INFO}<p><strong>Conformidade</strong>Nenhum módulo importa o modelo interno de outro domínio. Integração é rota pública ou navegação no shell.</p></div>
-    `,
-  },
-  {
-    kicker: 'ADR 002',
-    title: 'Gateway: evento no lugar de polling, DTO no lugar da entidade.',
-    html: `
+      ${mermaidFigure('topologia', 'Cada setor entrega seu Web Component, seu BFF e seu storage.', true)}
       <div class="doc-grid cols-2">
-        <div class="doc-card">
-          <h3>Ingestão passiva</h3>
-          <p>Um agente no Kubernetes observa mudanças reais e envia <code>POST /api/gateway/ingest</code>. Sem laços de polling.</p>
-        </div>
-        <div class="doc-card">
-          <h3>Quatro atributos</h3>
-          <p>nome · host · endpoints · status. O suficiente para diagnosticar gateway e backend subjacente.</p>
-        </div>
+        <div class="doc-card"><h3>Quatro fronteiras</h3><p>Identidade, navegação, dados e deploy. Nenhuma squad atravessa a fronteira da outra.</p></div>
+        <div class="doc-card"><h3>Uma consequência aceita</h3><p>Se o APIcenter cair, os domínios não abrem. Mitigação por CDN, cache e disponibilidade.</p></div>
       </div>
-      <div class="timeline">
-        <div class="timeline-item"><span class="timeline-num">1</span><div><strong>Cluster observa</strong><p>Mudança real de estado gera o evento.</p></div></div>
-        <div class="timeline-item"><span class="timeline-num">2</span><div><strong>BFF recebe e persiste</strong><p>Atualização local no storage do domínio Gateway.</p></div></div>
-        <div class="timeline-item"><span class="timeline-num">3</span><div><strong>Painel consulta</strong><p><code>GET /api/gateway/hosts</code> devolve o DTO enxuto.</p></div></div>
-      </div>
-      <p><strong>Ganho:</strong> zero sobrecarga de polling e mudanças no backend não quebram o contrato do gateway.</p>
     `,
   },
   {
-    kicker: 'Estado atual · Gateway',
-    title: 'Já provamos o caminho com Kubernetes real.',
-    lead: 'A PoC local sobe seis gateways em k3s, lê o estado do cluster e expõe saúde real ao painel.',
+    kicker: 'Integração',
+    title: 'O setor publica. O APIcenter só injeta a tag.',
+    lead: 'Nenhuma entrega de domínio reconstrói o portal.',
+    html: `
+      ${mermaidFigure('integracao', 'Do build Angular ao Custom Element no navegador.', true)}
+      <div class="doc-grid cols-2">
+        <div class="doc-card"><h3>Contrato, não reunião</h3><p><code>microfrontends.json</code> diz qual script carregar para cada domínio.</p></div>
+        <div class="doc-card"><h3>Deploy independente</h3><p>Cada squad versiona e publica o seu artefato; o portal não muda.</p></div>
+      </div>
+    `,
+  },
+  {
+    kicker: 'Segurança',
+    title: 'Um login. Nenhum módulo toca em credencial.',
+    lead: 'Keycloak com SSO, OIDC e PKCE. O token chega pronto ao componente.',
+    html: `
+      ${mermaidFigure('seguranca', 'Authorization Code + PKCE no APIcenter; Bearer token no BFF do domínio.', true)}
+      <div class="doc-grid cols-2">
+        <div class="doc-card"><h3>Menor privilégio</h3><p>RBAC de navegação no APIcenter; autorização de domínio no BFF.</p></div>
+        <div class="doc-card"><h3>Regra de conformidade</h3><p>Proibido publicar login, recuperação de senha ou menu global dentro do módulo.</p></div>
+      </div>
+    `,
+  },
+  {
+    kicker: 'Prova',
+    title: 'Já está rodando — inclusive a falha.',
+    lead: 'Cinco módulos no portal e seis gateways em Kubernetes local, com duas réplicas cada.',
     html: `
       <div class="doc-grid cols-4">
-        <div class="doc-stat"><strong>6</strong><span>gateways em Deployments</span></div>
+        <div class="doc-stat"><strong>5</strong><span>módulos integrados</span></div>
+        <div class="doc-stat"><strong>6</strong><span>gateways em cluster</span></div>
         <div class="doc-stat"><strong>2</strong><span>réplicas por gateway</span></div>
-        <div class="doc-stat"><strong>3 s</strong><span>cache de leitura do cluster</span></div>
-        <div class="doc-stat"><strong>4</strong><span>estados: UP, DEGRADED, DOWN, INATIVO</span></div>
+        <div class="doc-stat"><strong>4</strong><span>estados de saúde</span></div>
       </div>
-      <div class="callout info">${ICON_INFO}<p><strong>O que está em execução</strong>Services NodePort, readiness e liveness probes, RBAC de leitura, auto-cura e botão <em>Testar</em> que prova front → Service → pod.</p></div>
-      <div class="callout warn">${ICON_WARN}<p><strong>O que falta para o ADR</strong>Trocar a leitura com cache pelo push do agente para <code>/api/gateway/ingest</code> e separar o DTO público de quatro atributos dos dados operacionais internos.</p></div>
-    `,
-  },
-  {
-    kicker: 'ADR 003',
-    title: 'Sandbox para desenvolver. Bundle puro para produzir.',
-    lead: 'O módulo roda sozinho durante o desenvolvimento, mas não carrega a casca na produção.',
-    html: `
+      ${mermaidFigure('kubernetes', 'O painel lê o cluster: seis Deployments, duas réplicas cada, com probes.', true)}
       <div class="doc-grid cols-2">
-        <div class="doc-card">
-          <h3>Desenvolvimento</h3>
-          <p><code>index.html</code> local simula menu e login, injeta um JWT de teste e permite rodar o componente fora do portal.</p>
-        </div>
-        <div class="doc-card">
-          <h3>Produção</h3>
-          <p>O build descarta a sandbox e publica apenas o Custom Element. Sem login, menu ou biblioteca de auth duplicada.</p>
-        </div>
+        <div class="doc-card"><h3>Falha contida</h3><p>Derrubar um gateway deixa o painel em INATIVO ou DOWN; o portal e os outros setores seguem no ar.</p></div>
+        <div class="doc-card"><h3>Leitura real</h3><p>O painel lê réplicas, pods e reinícios do cluster, não um mock fixo.</p></div>
       </div>
-      <div class="table-wrap">
-        <table class="doc-table">
-          <thead><tr><th>Regra</th><th>Efeito</th></tr></thead>
-          <tbody>
-            <tr><td>Prefixo <code>apicenter-*</code></td><td>Evita colisão de nomes no DOM</td></tr>
-            <tr><td>Contexto via shell</td><td>Credenciais nunca são lidas pelo módulo por conta própria</td></tr>
-            <tr><td>Sandbox fora do build</td><td>Pacote menor e sem código morto em produção</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="callout warn">${ICON_WARN}<p><strong>Lacuna conhecida</strong>Os nomes atuais ainda não seguem <code>apicenter-*</code> em todos os módulos. O plano de convergência está na documentação.</p></div>
     `,
   },
   {
-    kicker: 'Dados',
-    title: 'Sem tabela compartilhada, sem SAGA.',
+    kicker: 'Qualidade',
+    title: '27 arquivos de teste nos cinco domínios.',
+    lead: 'Serviços, componentes e o próprio Web Component têm spec. O pipeline prova build, imagem e contrato.',
     html: `
-      <div class="doc-grid cols-3">
-        <div class="doc-card"><h3>Um dono por dado</h3><p>Cada domínio controla escrita e ciclo de vida do seu storage.</p></div>
-        <div class="doc-card"><h3>Leitura por contrato</h3><p>Outros módulos recebem apenas o DTO necessário, via API.</p></div>
-        <div class="doc-card"><h3>Transação local</h3><p>ACID dentro do domínio elimina compensações distribuídas.</p></div>
-      </div>
       <div class="table-wrap">
         <table class="doc-table">
-          <thead><tr><th>Domínio</th><th>Storage</th><th>Fronteira</th></tr></thead>
+          <thead><tr><th>Domínio</th><th>Stack</th><th>Specs</th></tr></thead>
           <tbody>
-            <tr><td>Members</td><td>json-server</td><td>API de membros</td></tr>
-            <tr><td>Projects</td><td>json-server</td><td>API de projetos</td></tr>
-            <tr><td>Tags</td><td>json-server</td><td>API de tags</td></tr>
-            <tr><td>Gateway</td><td>estado do cluster</td><td>ingestão e consulta</td></tr>
+            <tr><td>Members</td><td>Angular 21</td><td>2</td></tr>
+            <tr><td>Projetos</td><td>Angular</td><td>4</td></tr>
+            <tr><td>Tags</td><td>Angular 21</td><td>4</td></tr>
+            <tr><td>Posts + Lab</td><td>Angular 21 + Keycloak</td><td>14</td></tr>
+            <tr><td>Gateway</td><td>Angular</td><td>3</td></tr>
           </tbody>
         </table>
       </div>
-      <p><strong>Integração:</strong> navegação no App Shell ou chamada a uma API pública. Nunca acesso direto ao banco do vizinho.</p>
+      <div class="doc-grid cols-4">
+        <div class="doc-card"><h3>package</h3><p>Build da imagem. Se o build quebra, o pipeline para aqui.</p></div>
+        <div class="doc-card"><h3>publish</h3><p>Registry com tag por commit; <code>latest</code> só no branch principal.</p></div>
+        <div class="doc-card"><h3>verify</h3><p>Sobe o container e busca o contrato: o Nginx responde mesmo?</p></div>
+        <div class="doc-card"><h3>deploy</h3><p>Compose de produção e serviços no ar, com o log do <code>ps</code>.</p></div>
+      </div>
+      <div class="callout warn">${ICON_WARN}<p><strong>Transparência</strong>O <code>ng test</code> ainda não roda no pipeline: os 27 specs rodam localmente e nos repositórios dos domínios. O <code>verify</code> é smoke de contrato, não suíte. Colocar teste como gate é a primeira tarefa do piloto.</p></div>
+    `,
+  },
+  {
+    kicker: 'Tecnologias',
+    title: 'Angular nos domínios. Contrato no centro.',
+    lead: 'O contrato entre APIcenter e módulo é a tag do Custom Element, não o framework.',
+    html: `
+      <div class="table-wrap">
+        <table class="doc-table">
+          <thead><tr><th>Camada</th><th>Tecnologia</th><th>Papel</th></tr></thead>
+          <tbody>
+            <tr><td>Domínios</td><td>Angular 21 · Angular Elements</td><td>Custom Elements empacotados por squad</td></tr>
+            <tr><td>APIcenter</td><td>React + Vite · TypeScript</td><td>Login, menu, rotas e registry de módulos</td></tr>
+            <tr><td>Identidade</td><td>Keycloak 26 · OIDC · PKCE S256</td><td>SSO, JWT e papéis</td></tr>
+            <tr><td>APIs</td><td>json-server · Node/Express</td><td>BFFs e contratos REST por domínio</td></tr>
+            <tr><td>Infra</td><td>Docker Compose · Nginx · k3d/k3s</td><td>Serviços, proxy e cluster local</td></tr>
+            <tr><td>Entrega</td><td>GitLab CI · Vercel (demo)</td><td>Imagem, smoke test e deploy</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout info">${ICON_INFO}<p><strong>Uma exceção declarada</strong>O APIcenter não é Angular. A migração é isolada: nenhum domínio precisa mudar porque o contrato é a tag.</p></div>
     `,
   },
   {
     kicker: 'Operação',
-    title: 'Docker no dia a dia. k3s para provar o plano de controle.',
+    title: 'Commit vira container, container vira serviço.',
+    lead: 'Pipeline em quatro estágios e deploy por compose de produção.',
     html: `
-      <div class="doc-grid cols-2">
-        <div class="doc-card">
-          <h3>Docker Compose</h3>
-          <p>Shell, cinco módulos, APIs isoladas e Keycloak. Um comando sobe a plataforma completa.</p>
-        </div>
-        <div class="doc-card">
-          <h3>k3d + k3s</h3>
-          <p>Cluster local com Deployments, Services NodePort, RBAC, probes e leitura de saúde real.</p>
-        </div>
+      ${mermaidFigure('pipeline', 'GitLab CI: package, publish, verify e deploy.', true)}
+      <div class="doc-grid cols-3">
+        <div class="doc-card"><h3>Imagem por commit</h3><p>Tag com o SHA e <code>latest</code> apenas no branch principal.</p></div>
+        <div class="doc-card"><h3>Verify de verdade</h3><p>Sobe o container e busca o contrato para provar que o Nginx responde.</p></div>
+        <div class="doc-card"><h3>Cluster</h3><p>Deployments com probes, Service NodePort e RBAC de leitura.</p></div>
       </div>
-      <div class="code-title">subir e demonstrar</div>
-      <pre><code>cd MicroFrontend &amp;&amp; docker compose up --build -d
-
-cd apicenter-gateway
-./k8s/up.sh
-
-kubectl -n apicenter scale deployment/gw-cadastro --replicas=0
-kubectl -n apicenter get pods</code></pre>
-      <p>O painel reflete <strong>INATIVO</strong>, <strong>DOWN</strong> e <strong>DEGRADED</strong> a partir do estado real do cluster, com atualização automática.</p>
     `,
   },
   {
-    kicker: 'Escala',
-    title: 'Por que isso serve para um ambiente como a SEFAZ.',
-    lead: 'O critério não é quantidade de módulos: é previsibilidade de mudança, segurança e custo de coordenação.',
+    kicker: 'Arquitetura',
+    title: 'Três decisões registradas, não três opiniões.',
+    lead: 'Cada ADR diz o que foi decidido, o que foi rejeitado e por quê.',
     html: `
-      <div class="doc-grid cols-2">
-        <div class="doc-card emphasis"><h3>Raio de impacto controlado</h3><p>Um módulo falha sozinho; o portal e os demais seguem disponíveis.</p></div>
-        <div class="doc-card emphasis"><h3>Deploy independente</h3><p>Cada squad publica sua versão, com Canary e rollback sem reconstruir o portal.</p></div>
-        <div class="doc-card emphasis"><h3>Segurança central</h3><p>SSO, papéis e sessão em um único ponto; nenhum módulo manipula credenciais.</p></div>
-        <div class="doc-card emphasis"><h3>Governança explícita</h3><p>ADR registra decisão, consequência e conformidade para todos os squads.</p></div>
+      ${mermaidFigure('adr', 'ADR 001, 002 e 003 com a alternativa rejeitada em cada uma.', true)}
+      <div class="doc-grid cols-3">
+        <div class="doc-card"><h3>ADR 001</h3><p>APIcenter, Web Components e BFFs isolados. Sem comportamento condicional.</p></div>
+        <div class="doc-card"><h3>ADR 002</h3><p>Ingestão por evento e DTO de quatro atributos, no lugar do polling.</p></div>
+        <div class="doc-card"><h3>ADR 003</h3><p>Sandbox fora do build: em produção, só o Custom Element.</p></div>
       </div>
-      <p><strong>Trade-off assumido:</strong> o shell estático é ponto único. Mitigação com CDN, múltiplas zonas, cache de assets e monitoração de disponibilidade.</p>
     `,
   },
   {
-    kicker: 'Encerramento',
+    kicker: 'Transparência',
+    title: 'O que ainda é PoC — com plano e dono.',
+    lead: 'Declarar o estágio real é mais forte do que vender pronto o que não está.',
+    html: `
+      <div class="table-wrap">
+        <table class="doc-table">
+          <thead><tr><th>Ponto</th><th>Hoje</th><th>Convergência</th></tr></thead>
+          <tbody>
+            <tr><td>Ingestão do Gateway</td><td>Leitura do cluster com cache de 3 s</td><td><code>POST /api/gateway/ingest</code> por agente</td></tr>
+            <tr><td>Prefixo dos elementos</td><td><code>member-manager</code>, <code>mfe-*</code></td><td>Padrão <code>apicenter-*</code> com aliases</td></tr>
+            <tr><td>Entrada de API</td><td>URLs absolutas por porta</td><td><code>/api/&lt;domínio&gt;</code> no Nginx</td></tr>
+            <tr><td>APIcenter</td><td>React + Vite</td><td>Migração para Angular, isolada por contrato</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout info">${ICON_INFO}<p><strong>Regra</strong>Nenhuma lacuna invalida a arquitetura: cada uma tem caminho, custo e ordem de execução.</p></div>
+    `,
+  },
+  {
+    kicker: 'Próximos passos',
+    title: 'Um piloto de 90 dias prova o padrão.',
+    lead: 'Um setor, duas squads e três números que decidem a continuidade.',
+    html: `
+      <div class="doc-grid cols-4">
+        <div class="doc-stat"><strong>90</strong><span>dias de piloto</span></div>
+        <div class="doc-stat"><strong>1</strong><span>setor real</span></div>
+        <div class="doc-stat"><strong>2</strong><span>squads</span></div>
+        <div class="doc-stat"><strong>3</strong><span>métricas de decisão</span></div>
+      </div>
+      <div class="doc-grid cols-3">
+        <div class="doc-card emphasis"><h3>1 · Piloto</h3><p>Um setor real, duas squads, um domínio cada, no APIcenter.</p></div>
+        <div class="doc-card emphasis"><h3>2 · Métricas</h3><p>Tempo de deploy por squad, tempo de onboarding e incidentes cruzados.</p></div>
+        <div class="doc-card emphasis"><h3>3 · Decisão</h3><p>Se os números vierem, o padrão se replica para os demais setores.</p></div>
+      </div>
+      <div class="callout ok">${ICON_OK}<p><strong>O pedido</strong>Um setor e um patrocinador para o piloto. A arquitetura, os ADRs e o pipeline já estão prontos para receber o primeiro domínio.</p></div>
+    `,
+  },
+  {
+    tone: 'title',
+    kicker: 'Obrigado',
     title: 'Arquitetura é o que permite o time crescer sem perder o controle.',
-    lead: 'App Shell para identidade e navegação. Domínios verticais para responsabilidade, dados e implantação.',
+    lead: 'APIcenter para identidade e navegação. Domínios verticais para responsabilidade, dados e implantação.',
     html: `
       <div class="doc-grid cols-3">
-        <div class="doc-card"><h3>ADR 001</h3><p>Híbrida: casca central e domínios isolados, sem comportamento camaleão.</p></div>
-        <div class="doc-card"><h3>ADR 002</h3><p>Push do Kubernetes e DTO de quatro atributos, sem polling.</p></div>
-        <div class="doc-card"><h3>ADR 003</h3><p>Sandbox fora do build e Custom Element puro em produção.</p></div>
+        <div class="doc-card"><h3>Documentação</h3><p>ADRs 001–003, fluxo, módulos, operação e plano de convergência.</p></div>
+        <div class="doc-card"><h3>Código</h3><p>Cinco micro frontends Angular, APIcenter e infraestrutura no GitLab.</p></div>
+        <div class="doc-card"><h3>Contato</h3><p>Squad 07 · RiseUp 2026.1 · SEFAZ-SE</p></div>
       </div>
-      <p><strong>Transparência:</strong> a PoC já prova k3s, saúde real e isolamento de módulos. As lacunas em relação aos ADRs estão documentadas com plano de convergência.</p>
-      <p class="slide-footer-note">API Center · Documento de arquitetura v1.0 · 18/11/2026</p>
     `,
   },
 ];

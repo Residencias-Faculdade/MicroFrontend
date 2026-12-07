@@ -16,6 +16,7 @@ import {
   loadConcept,
 } from './concepts';
 import { DOC_SECTIONS, INTRO_HTML, SLIDES } from './content';
+import { MERMAID_DIAGRAMS, renderMermaidDiagrams } from './diagrams';
 import { closeDocsCanvas, openDocsCanvas } from './docs-canvas';
 
 type DocsMode = 'doc' | 'slides';
@@ -130,6 +131,10 @@ export function createDocsView(root: HTMLElement): DocsHandle {
         <h2>${slide.title}</h2>
         ${slide.lead ? `<p class="slide-lead">${slide.lead}</p>` : ''}
         ${slide.html}
+        <footer class="slide-foot">
+          <span>SEFAZ-SE · APIcenter</span>
+          <span>${String(index + 1).padStart(2, '0')} / ${SLIDES.length}</span>
+        </footer>
       </section>`;
   }).join('');
 
@@ -288,6 +293,8 @@ export function createDocsView(root: HTMLElement): DocsHandle {
         void 0;
       }
     }
+    // Os diagramas Mermaid têm paleta própria por tema; redesenha ao alternar.
+    void renderMermaidDiagrams(root, { dark });
   }
 
   function copyText(value: string): boolean {
@@ -377,6 +384,19 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     applyTheme(theme === 'dark' ? 'light' : 'dark', true);
   });
 
+  root.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLElement>('[data-copy-mermaid]');
+    if (!button) return;
+    const code = MERMAID_DIAGRAMS[button.dataset.copyMermaid ?? ''];
+    if (!code) return;
+    if (copyText(code)) {
+      button.textContent = 'Copiado';
+      window.setTimeout(() => {
+        button.textContent = 'Copiar';
+      }, 1600);
+    }
+  });
+
   let mode: DocsMode = 'doc';
   let opened = false;
   let savedScroll = 0;
@@ -415,10 +435,11 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     captureError = null;
     captureProgress = { done: 0, total: captureSheets.length };
     renderDeck();
-    capturePromise = captureSlides(captureSheets, (done, total) => {
-      captureProgress = { done, total };
-      renderDeck();
-    })
+    capturePromise = renderMermaidDiagrams(captureHost, { dark: true })
+      .then(() => captureSlides(captureSheets, (done, total) => {
+        captureProgress = { done, total };
+        renderDeck();
+      }))
       .then((items) => {
         slideItems = items;
         captureProgress = null;

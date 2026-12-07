@@ -58,7 +58,7 @@ function baseOptions(fontEmbedCSS: string): ToJpegOptions {
     height: CAPTURE_HEIGHT,
     pixelRatio: PIXEL_RATIO,
     quality: QUALITY,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#0B1118',
     cacheBust: true,
     // An explicit empty value tells html-to-image not to re-read the document
     // fonts for every slide. The caller resolved (or skipped) embedding once.
