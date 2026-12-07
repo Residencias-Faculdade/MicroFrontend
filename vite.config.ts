@@ -1,9 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import basicSsl from '@vitejs/plugin-basic-ssl';
 import { resolve } from 'node:path';
 
 export default defineConfig({
-  plugins: [react()],
+  // HTTPS no dev só é necessário para o celular testar via IP da rede: Web
+  // Crypto (usado pelo WebRTC do controle) exige contexto seguro. Em localhost
+  // o HTTP basta, então o plugin fica desligado por padrão.
+  plugins: [react(), ...(process.env.VITE_HTTPS ? [basicSsl()] : [])],
   server: {
     port: 3000,
     // Expõe o dev server na LAN para o celular abrir o controle pelo QR.

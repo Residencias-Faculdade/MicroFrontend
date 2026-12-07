@@ -461,6 +461,13 @@ export default function PresentationDeck({
   const currentItem = deck[index];
   const video = currentItem?.video;
   const diagrams = currentItem?.diagrams ?? [];
+  // Web Crypto (exigido pelo WebRTC do controle) só existe em contexto seguro.
+  // Em HTTP na rede local o celular não conecta; avisamos antes de escanear.
+  const remoteWarning = !window.isSecureContext
+    ? 'Este endereço não é seguro. Para o celular conectar, inicie com "npm run dev:phone" (HTTPS) e aceite o certificado no celular.'
+    : isLocalHost()
+      ? 'Você está em localhost. Abra o site pelo IP da rede (ex.: http://192.168.x.x:3000) para o celular acessar.'
+      : null;
 
   return (
     <div className={'presentation-shell' + (fullscreen ? ' is-fullscreen' : '')}>
@@ -757,11 +764,8 @@ export default function PresentationDeck({
               <span className="presentation-remote-dot" aria-hidden="true" />
               {remoteError ?? (remotePeers > 0 ? 'Celular conectado' : 'Aguardando o celular…')}
             </p>
-            {isLocalHost() ? (
-              <p className="presentation-remote-warn">
-                Você está em <code>localhost</code>. Abra o site pelo IP da rede (ex.:{' '}
-                <code>http://192.168.x.x:3000</code>) para o celular acessar.
-              </p>
+            {remoteWarning ? (
+              <p className="presentation-remote-warn">{remoteWarning}</p>
             ) : null}
           </div>
         </div>
