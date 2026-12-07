@@ -65,36 +65,24 @@
 
 .pet-dock {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  left: 0;
+  top: 0;
+  right: auto;
+  bottom: auto;
   width: 96px;
   height: 96px;
   pointer-events: none;
-  will-change: transform;
-  transition:
-    transform 220ms ease-out,
-    right 620ms cubic-bezier(0.22, 1, 0.36, 1),
-    bottom 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(0, 0, 0);
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Primeiro posicionamento (antes de .is-placed) nao anima. */
+.pet-dock:not(.is-placed) {
+  transition: none;
 }
 
 .pet-layer.is-touring .pet-dock {
-  transition:
-    left 420ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    top 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* will-change: transform tornaria o dock o containing block do balão fixed.
-   No tour/pergunta o leash está desligado, então liberamos a propriedade. */
-.pet-layer.is-touring .pet-dock,
-.pet-dock.is-centered {
-  will-change: auto;
-}
-
-.pet-dock.is-centered {
-  left: calc(50% - 48px);
-  top: calc(50% - 48px);
-  right: auto;
-  bottom: auto;
+  transition-duration: 440ms;
 }
 
 .pet-pet {
@@ -108,7 +96,7 @@
   background: transparent;
   cursor: pointer;
   pointer-events: auto;
-  transition: transform 160ms ease-out, filter 200ms ease-out;
+  transition: transform 220ms ease-out, filter 200ms ease-out;
   filter: drop-shadow(0 10px 22px rgba(11, 17, 24, 0.32));
 }
 
@@ -127,9 +115,9 @@
 }
 
 .pet-bubble {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 12px);
+  position: fixed;
+  left: 0;
+  top: 0;
   width: max-content;
   max-width: 380px;
   padding: 12px 14px;
@@ -172,18 +160,6 @@
   border-right: 1px solid #d8e2ec;
   border-bottom: 1px solid #d8e2ec;
   transform: rotate(45deg);
-}
-
-.pet-dock.is-centered .pet-bubble:not([data-placement]) {
-  left: 50%;
-  right: auto;
-  translate: -50% 0;
-}
-
-.pet-dock.is-centered .pet-bubble:not([data-placement])::after {
-  right: auto;
-  left: 50%;
-  margin-left: -6px;
 }
 
 .pet-bubble[data-placement] {
@@ -338,11 +314,6 @@
   .pet-bubble.has-actions {
     width: calc(100vw - 32px);
     max-width: calc(100vw - 32px);
-  }
-
-  .pet-dock {
-    right: 16px;
-    bottom: 80px;
   }
 }
 

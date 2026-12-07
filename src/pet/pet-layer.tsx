@@ -28,6 +28,10 @@ type PetProject = { tag: string; title: string };
 
 type TourStepState = { step: PetStep; index: number; total: number };
 
+type Point = { x: number; y: number };
+
+type Placement = 'top' | 'bottom' | 'side';
+
 const DOCK_MARGIN = 24;
 const PET_SIZE = 96;
 const LEASH_LIMIT = 90;
@@ -70,20 +74,46 @@ function delay(ms: number): Promise<void> {
   });
 }
 
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    window.requestAnimationFrame(() => resolve());
+  });
+}
+
+function nextPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => resolve());
+    });
+  });
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-function resetDockPosition(dock: HTMLDivElement | null): void {
-  if (!dock) return;
-  dock.style.removeProperty('left');
-  dock.style.removeProperty('top');
-  dock.style.removeProperty('right');
-  dock.style.removeProperty('bottom');
-  dock.classList.remove('is-placed');
+function isNarrowViewport(): boolean {
+  return window.matchMedia('(max-width: 520px)').matches;
 }
 
-function placeDock(dock: HTMLDivElement, target: Element | null): void {
+function restPosition(): Point {
+  const narrow = isNarrowViewport();
+  const right = narrow ? 16 : DOCK_MARGIN;
+  const bottom = narrow ? 80 : DOCK_MARGIN;
+  return {
+    x: Math.round(window.innerWidth - right - PET_SIZE),
+    y: Math.round(window.innerHeight - bottom - PET_SIZE),
+  };
+}
+
+function centerPosition(): Point {
+  return {
+    x: Math.round((window.innerWidth - PET_SIZE) / 2),
+    y: Math.round((window.innerHeight - PET_SIZE) / 2),
+  };
+}
+
+function dockTargetPosition(target: Element | null): Point {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const margin = DOCK_MARGIN;
@@ -92,39 +122,39 @@ function placeDock(dock: HTMLDivElement, target: Element | null): void {
   let top: number;
 
   if (!target) {
-    left = (vw - PET_SIZE) / 2;
-    top = (vh - PET_SIZE) / 2;
-  } else {
-    const rect = target.getBoundingClientRect();
-    const middleTop = rect.top + rect.height / 2 - PET_SIZE / 2;
-    const middleLeft = rect.left + rect.width / 2 - PET_SIZE / 2;
-    const candidates = [
-      { space: vw - rect.right, left: rect.right + margin, top: middleTop },
-      { space: rect.left, left: rect.left - margin - PET_SIZE, top: middleTop },
-      { space: vh - rect.bottom, left: middleLeft, top: rect.bottom + margin },
-      { space: rect.top, left: middleLeft, top: rect.top - margin - PET_SIZE },
-    ];
-    candidates.sort((a, b) => b.space - a.space);
-    const best = candidates[0] ?? { left: middleLeft, top: middleTop };
-    left = best.left;
-    top = best.top;
+    const center = centerPosition();
+    return center;
   }
+
+  const rect = target.getBoundingClientRect();
+  const middleTop = rect.top + rect.height / 2 - PET_SIZE / 2;
+  const middleLeft = rect.left + rect.width / 2 - PET_SIZE / 2;
+  const candidates = [
+    { space: vw - rect.right, left: rect.right + margin, top: middleTop },
+    { space: rect.left, left: rect.left - margin - PET_SIZE, top: middleTop },
+    { space: vh - rect.bottom, left: middleLeft, top: rect.bottom + margin },
+    { space: rect.top, left: middleLeft, top: rect.top - margin - PET_SIZE },
+  ];
+  candidates.sort((a, b) => b.space - a.space);
+  const best = candidates[0] ?? { left: middleLeft, top: middleTop };
+  left = best.left;
+  top = best.top;
 
   left = clamp(left, margin, vw - margin - PET_SIZE);
   top = clamp(top, margin, vh - margin - PET_SIZE);
 
-  dock.style.left = `${Math.round(left)}px`;
-  dock.style.top = `${Math.round(top)}px`;
-  dock.style.right = 'auto';
-  dock.style.bottom = 'auto';
-  dock.classList.add('is-placed');
+  return { x: Math.round(left), y: Math.round(top) };
 }
 
 const BUBBLE_MARGIN = 12;
 const BUBBLE_GAP = 12;
-const BUBBLE_MIN_HEIGHT = 160;
+const BUBBLE_MIN_HEIGHT = 120;
 
-function positionBubble(dock: HTMLDivElement | null, bubble: HTMLDivElement | null): void {
+function positionBubble(
+  dock: HTMLDivElement | null,
+  bubble: HTMLDivElement | null,
+  preferAbove: boolean,
+): void {
   if (!dock || !bubble) return;
 
   if (!bubble.textContent?.trim()) {
@@ -139,7 +169,6 @@ function positionBubble(dock: HTMLDivElement | null, bubble: HTMLDivElement | nu
   const vh = window.innerHeight;
   const width = Math.min(BUBBLE_MAX, vw - BUBBLE_MARGIN * 2);
 
-  // Zera resíduos de renders anteriores antes de medir.
   bubble.style.position = 'fixed';
   bubble.style.right = 'auto';
   bubble.style.bottom = 'auto';
@@ -147,7 +176,6 @@ function positionBubble(dock: HTMLDivElement | null, bubble: HTMLDivElement | nu
   bubble.style.top = `${BUBBLE_MARGIN}px`;
   bubble.style.width = `${width}px`;
   bubble.style.removeProperty('max-height');
-  bubble.style.removeProperty('max-width');
   bubble.style.removeProperty('overflow-y');
   bubble.removeAttribute('data-placement');
 
@@ -156,51 +184,104 @@ function positionBubble(dock: HTMLDivElement | null, bubble: HTMLDivElement | nu
   const h = natural.height;
 
   const pet = dock.getBoundingClientRect();
-  const spaceAbove = pet.top - BUBBLE_GAP - BUBBLE_MARGIN;
-  const spaceBelow = vh - pet.bottom - BUBBLE_GAP - BUBBLE_MARGIN;
+  const gap = BUBBLE_GAP;
+  const margin = BUBBLE_MARGIN;
 
+  const centeredLeft = clamp(
+    pet.left + pet.width / 2 - w / 2,
+    margin,
+    Math.max(margin, vw - margin - w),
+  );
+  const centeredTop = clamp(
+    pet.top + pet.height / 2 - h / 2,
+    margin,
+    Math.max(margin, vh - margin - h),
+  );
+
+  const aboveTop = pet.top - gap - h;
+  const belowTop = pet.bottom + gap;
+  const leftLeft = pet.left - gap - w;
+  const rightLeft = pet.right + gap;
+
+  const fitsAbove = aboveTop >= margin;
+  const fitsBelow = belowTop + h <= vh - margin;
+  const fitsLeft = leftLeft >= margin;
+  const fitsRight = rightLeft + w <= vw - margin;
+
+  let placement: Placement;
+  let left: number;
   let top: number;
-  let placement: 'top' | 'bottom' | 'side';
-  let maxHeight: number | null = null;
+  let constrained = false;
 
-  if (h <= spaceAbove) {
-    top = pet.top - BUBBLE_GAP - h;
-    placement = 'top';
-  } else if (h <= spaceBelow) {
-    top = pet.bottom + BUBBLE_GAP;
-    placement = 'bottom';
-  } else {
-    // Não cabe inteiro: escolhe o lado com mais espaço e libera scroll.
-    placement = 'side';
-    if (spaceAbove >= spaceBelow) {
-      maxHeight = Math.max(BUBBLE_MIN_HEIGHT, spaceAbove);
-      top = BUBBLE_MARGIN;
+  if (preferAbove) {
+    if (fitsAbove) {
+      placement = 'top';
+      left = centeredLeft;
+      top = aboveTop;
+    } else if (fitsLeft) {
+      placement = 'side';
+      left = leftLeft;
+      top = centeredTop;
+    } else if (fitsRight) {
+      placement = 'side';
+      left = rightLeft;
+      top = centeredTop;
     } else {
-      maxHeight = Math.max(BUBBLE_MIN_HEIGHT, spaceBelow);
-      top = pet.bottom + BUBBLE_GAP;
+      placement = 'top';
+      left = centeredLeft;
+      top = margin;
+      constrained = true;
+      bubble.style.maxHeight = `${Math.round(Math.max(BUBBLE_MIN_HEIGHT, pet.top - gap - margin))}px`;
+      bubble.style.overflowY = 'auto';
     }
-    bubble.style.maxHeight = `${Math.round(maxHeight)}px`;
+  } else if (fitsAbove) {
+    placement = 'top';
+    left = centeredLeft;
+    top = aboveTop;
+  } else if (fitsBelow) {
+    placement = 'bottom';
+    left = centeredLeft;
+    top = belowTop;
+  } else if (fitsLeft) {
+    placement = 'side';
+    left = leftLeft;
+    top = centeredTop;
+  } else if (fitsRight) {
+    placement = 'side';
+    left = rightLeft;
+    top = centeredTop;
+  } else {
+    placement = 'top';
+    left = centeredLeft;
+    top = margin;
+    constrained = true;
+    bubble.style.maxHeight = `${Math.round(Math.max(BUBBLE_MIN_HEIGHT, pet.top - gap - margin))}px`;
     bubble.style.overflowY = 'auto';
   }
 
-  const left = clamp(
-    pet.left + pet.width / 2 - w / 2,
-    BUBBLE_MARGIN,
-    vw - BUBBLE_MARGIN - w,
-  );
+  if (constrained) {
+    left = clamp(left, margin, Math.max(margin, vw - margin - w));
+  }
 
-  // Re-mede com o maxHeight aplicado para prender pela altura real.
   bubble.style.left = `${Math.round(left)}px`;
   bubble.style.top = `${Math.round(top)}px`;
-  const finalRect = bubble.getBoundingClientRect();
-  const finalHeight = finalRect.height || h;
-  const clampedTop = clamp(top, BUBBLE_MARGIN, Math.max(BUBBLE_MARGIN, vh - BUBBLE_MARGIN - finalHeight));
 
+  const finalRect = bubble.getBoundingClientRect();
+  const finalW = finalRect.width || w;
+  const finalH = finalRect.height || h;
+
+  const clampedLeft = clamp(left, margin, Math.max(margin, vw - margin - finalW));
+  const clampedTop = clamp(top, margin, Math.max(margin, vh - margin - finalH));
+
+  bubble.style.left = `${Math.round(clampedLeft)}px`;
   bubble.style.top = `${Math.round(clampedTop)}px`;
-  bubble.style.setProperty(
-    '--pet-tail-x',
-    `${Math.round(clamp(pet.left + pet.width / 2 - left - 6, 12, w - 24))}px`,
+
+  const tailX = clamp(
+    pet.left + pet.width / 2 - clampedLeft - 6,
+    12,
+    Math.max(12, finalW - 24),
   );
+  bubble.style.setProperty('--pet-tail-x', `${Math.round(tailX)}px`);
   bubble.dataset.placement = placement;
   bubble.dataset.ready = 'true';
 }
@@ -216,6 +297,7 @@ export function PetLayer() {
 
   const dockRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
+  const petRef = useRef<HTMLButtonElement>(null);
   const leashTimer = useRef<number | undefined>(undefined);
   const lineTimer = useRef<number | undefined>(undefined);
   const positionTimer = useRef<number | undefined>(undefined);
@@ -223,15 +305,141 @@ export function PetLayer() {
   const tourRef = useRef<PetTourHandle | null>(null);
   const tourKeyRef = useRef('');
   const tourDoneRef = useRef(false);
+  const arrivalGen = useRef(0);
+  const motionRef = useRef(false);
+  const promptOpenRef = useRef(false);
   const modeRef = useRef({ centered: false, promptOpen: false, touring: false, hidden: false });
+
+  const resetLeash = () => {
+    if (leashTimer.current) {
+      window.clearTimeout(leashTimer.current);
+      leashTimer.current = undefined;
+    }
+    petRef.current?.style.removeProperty('transform');
+  };
+
+  const moveDockTo = (x: number, y: number): boolean => {
+    const dock = dockRef.current;
+    if (!dock) return false;
+    const next = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+    if (dock.style.transform === next) return false;
+    dock.style.transform = next;
+    if (!dock.classList.contains('is-placed')) {
+      void dock.offsetWidth;
+      dock.classList.add('is-placed');
+    }
+    return true;
+  };
+
+  const dockTransitionMs = (): number => {
+    const dock = dockRef.current;
+    if (!dock) return 0;
+    const styles = window.getComputedStyle(dock);
+    const parts = styles.transitionDuration.split(',');
+    let max = 0;
+    for (const part of parts) {
+      const value = Number.parseFloat(part.trim());
+      if (Number.isNaN(value)) continue;
+      const ms = part.trim().endsWith('ms') ? value : value * 1000;
+      if (ms > max) max = ms;
+    }
+    return max;
+  };
+
+  const dockIsTransitioning = (): boolean => {
+    const dock = dockRef.current;
+    if (!dock) return false;
+    if (typeof CSSTransition === 'undefined') return false;
+    return dock.getAnimations().some(
+      (animation) =>
+        animation instanceof CSSTransition &&
+        animation.playState === 'running' &&
+        animation.transitionProperty === 'transform',
+    );
+  };
+
+  const awaitDockArrival = (cb: () => void): void => {
+    const dock = dockRef.current;
+    const gen = arrivalGen.current + 1;
+    arrivalGen.current = gen;
+
+    if (!dock) {
+      cb();
+      return;
+    }
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = reduced ? 0 : dockTransitionMs();
+    if (duration <= 0) {
+      cb();
+      return;
+    }
+
+    let settled = false;
+    let timer = 0;
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      dock.removeEventListener('transitionend', onEnd);
+      if (timer) window.clearTimeout(timer);
+      if (gen !== arrivalGen.current) return;
+      cb();
+    };
+
+    const onEnd = (event: TransitionEvent) => {
+      if (event.target !== dock || event.propertyName !== 'transform') return;
+      finish();
+    };
+
+    dock.addEventListener('transitionend', onEnd);
+    timer = window.setTimeout(finish, duration + 80);
+  };
+
+  const settleDockTo = (position: Point, preferAbove: boolean): Promise<void> => {
+    return new Promise((resolve) => {
+      arrivalGen.current += 1;
+      const bubble = bubbleRef.current;
+      if (bubble) bubble.dataset.ready = 'false';
+      motionRef.current = true;
+
+      const moved = moveDockTo(position.x, position.y);
+      const done = () => {
+        motionRef.current = false;
+        positionBubble(dockRef.current, bubbleRef.current, preferAbove);
+        resolve();
+      };
+
+      if (!moved && !dockIsTransitioning()) {
+        done();
+        return;
+      }
+      awaitDockArrival(done);
+    });
+  };
+
+  const moveDockAndSettle = (
+    position: Point,
+    preferAbove: boolean,
+    after?: () => void,
+  ): void => {
+    void settleDockTo(position, preferAbove).then(() => {
+      after?.();
+    });
+  };
 
   useEffect(() => {
     modeRef.current = { centered, promptOpen, touring, hidden };
-    if (centered || promptOpen || touring) {
-      const dock = dockRef.current;
-      if (dock) dock.style.transform = '';
-    }
+    if (centered || promptOpen || touring || hidden) resetLeash();
+    // resetLeash le apenas refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [centered, promptOpen, touring, hidden]);
+
+  useLayoutEffect(() => {
+    moveDockTo(restPosition().x, restPosition().y);
+    // Estado inicial: primeiro posicionamento sem transicao.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ---- Falas soltas ---------------------------------------------------------
   const clearLine = () => {
@@ -261,23 +469,25 @@ export function PetLayer() {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onMove = (event: PointerEvent) => {
       const dock = dockRef.current;
-      if (!dock) return;
+      const pet = petRef.current;
+      if (!dock || !pet) return;
       const mode = modeRef.current;
       if (reduced.matches || mode.centered || mode.promptOpen || mode.touring || mode.hidden) {
         return;
       }
 
       const clampLeash = (value: number) => Math.max(-LEASH_LIMIT, Math.min(LEASH_LIMIT, value));
-      const anchorX = window.innerWidth - DOCK_MARGIN - PET_SIZE / 2;
-      const anchorY = window.innerHeight - DOCK_MARGIN - PET_SIZE / 2;
+      const rect = dock.getBoundingClientRect();
+      const anchorX = rect.left + rect.width / 2;
+      const anchorY = rect.top + rect.height / 2;
       const dx = clampLeash(event.clientX - anchorX);
       const dy = clampLeash(event.clientY - anchorY);
-      dock.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      pet.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
 
       if (leashTimer.current) window.clearTimeout(leashTimer.current);
       leashTimer.current = window.setTimeout(() => {
         leashTimer.current = undefined;
-        if (dockRef.current) dockRef.current.style.transform = '';
+        pet.style.removeProperty('transform');
       }, LEASH_RESET_MS);
     };
 
@@ -286,6 +496,8 @@ export function PetLayer() {
       window.removeEventListener('pointermove', onMove);
       if (leashTimer.current) window.clearTimeout(leashTimer.current);
     };
+    // resetLeash so depende de refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ---- Visibilidade da camada conforme #appLayout ---------------------------
@@ -304,6 +516,7 @@ export function PetLayer() {
 
   useEffect(() => {
     if (hidden && promptOpen) {
+      promptOpenRef.current = false;
       setPromptOpen(false);
       setCentered(false);
     }
@@ -339,7 +552,7 @@ export function PetLayer() {
       if (timer) window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-    // showLine usa refs e setState; estável o bastante para este efeito.
+    // showLine usa refs e setState; estavel o bastante para este efeito.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [touring, promptOpen, hidden]);
 
@@ -364,35 +577,46 @@ export function PetLayer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ---- Foco do balão --------------------------------------------------------
+  // ---- Foco do balao --------------------------------------------------------
   useEffect(() => {
     if (promptOpen || tourStep) {
       bubbleRef.current?.focus({ preventScroll: true });
     }
   }, [promptOpen, tourStep]);
 
-  // ---- Tour: posicionamento -------------------------------------------------
-  const reposition = (step: PetStep | null) => {
-    const dock = dockRef.current;
-    if (!dock) return;
-    const el = step?.element ? document.querySelector(step.element) : null;
-    placeDock(dock, el);
-  };
-
-  const applyBubblePosition = () => {
-    positionBubble(dockRef.current, bubbleRef.current);
-  };
-
+  // ---- Reposicionamento do dock com chegada medida --------------------------
   const scheduleReposition = (step: PetStep) => {
     currentStep.current = step;
     if (positionTimer.current) window.clearTimeout(positionTimer.current);
     positionTimer.current = window.setTimeout(() => {
       positionTimer.current = undefined;
-      reposition(step);
-      applyBubblePosition();
+      const el = step.element ? document.querySelector(step.element) : null;
+      moveDockAndSettle(dockTargetPosition(el), false);
     }, STEP_SETTLE_MS);
   };
 
+  // Fora do tour, o dock fica no repouso e acompanha o redimensionamento.
+  useEffect(() => {
+    if (touring || promptOpen) return;
+    let frame = 0;
+    const onResize = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        if (motionRef.current) return;
+        moveDockAndSettle(restPosition(), true);
+      });
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', onResize);
+    };
+    // moveDockAndSettle usa refs e posicoes do viewport.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [touring, promptOpen]);
+
+  // No tour, alvo e balao seguem o viewport depois da chegada.
   useEffect(() => {
     if (!touring) return;
     let frame = 0;
@@ -400,73 +624,88 @@ export function PetLayer() {
       if (frame) return;
       frame = window.requestAnimationFrame(() => {
         frame = 0;
-        reposition(currentStep.current);
-        applyBubblePosition();
+        if (motionRef.current) return;
+        const step = currentStep.current;
+        const el = step?.element ? document.querySelector(step.element) : null;
+        moveDockAndSettle(dockTargetPosition(el), false);
       });
     };
     window.addEventListener('resize', onViewportChange);
     window.addEventListener('scroll', onViewportChange, true);
 
-    // O dock caminha com transição de 420ms; ao terminar, o balão precisa
-    // recolocar-se sobre a posição final do pet.
-    const dock = dockRef.current;
-    const onDockMove = (event: TransitionEvent) => {
-      if (event.target !== dock) return;
-      if (event.propertyName !== 'left' && event.propertyName !== 'top') return;
-      applyBubblePosition();
-    };
-    dock?.addEventListener('transitionend', onDockMove);
-
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
       window.removeEventListener('resize', onViewportChange);
       window.removeEventListener('scroll', onViewportChange, true);
-      dock?.removeEventListener('transitionend', onDockMove);
     };
-    // reposition/applyBubblePosition leem refs e estado estável.
+    // moveDockAndSettle usa refs e posicoes do viewport.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [touring]);
 
-  // Recalcula o balão sempre que o conteúdo/modo muda (tour, fala ou pergunta).
+  // Pergunta: o dock vai ao centro e o balao so aparece na chegada.
   useLayoutEffect(() => {
+    if (!promptOpen || touring) return;
     const bubble = bubbleRef.current;
-    if (!bubble) return;
-    if (!touring && !promptOpen) {
-      // Fora do tour/pergunta o balão volta ao posicionamento CSS do dock.
-      bubble.style.removeProperty('position');
-      bubble.style.removeProperty('left');
-      bubble.style.removeProperty('top');
-      bubble.style.removeProperty('width');
-      bubble.style.removeProperty('max-height');
-      bubble.style.removeProperty('max-width');
-      bubble.style.removeProperty('overflow-y');
-      bubble.removeAttribute('data-placement');
-      bubble.dataset.ready = 'true';
-      return;
-    }
-    applyBubblePosition();
-    // positionBubble mede o DOM após o render; refs são estáveis.
+    if (bubble) bubble.dataset.ready = 'false';
+    motionRef.current = true;
+    // Um frame separa a mudanca de estado da escrita do transform; sem isso o
+    // navegador aplica o transform dentro do mesmo commit e nao interpola.
+    let second = 0;
+    const first = window.requestAnimationFrame(() => {
+      second = window.requestAnimationFrame(() => {
+        if (!promptOpenRef.current) {
+          motionRef.current = false;
+          return;
+        }
+        void settleDockTo(centerPosition(), false);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(first);
+      if (second) window.cancelAnimationFrame(second);
+    };
+    // settleDockTo usa refs e mede o DOM depois do commit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tourStep, line, promptOpen, touring]);
+  }, [promptOpen, touring]);
 
-  // Recalcula o balão quando a viewport muda também no modo pergunta.
+  // Pergunta tambem acompanha o redimensionamento.
   useEffect(() => {
     if (!promptOpen || touring) return;
     let frame = 0;
-    const onViewportChange = () => {
+    const onResize = () => {
       if (frame) return;
       frame = window.requestAnimationFrame(() => {
         frame = 0;
-        applyBubblePosition();
+        if (motionRef.current) return;
+        moveDockAndSettle(centerPosition(), false);
       });
     };
-    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('resize', onResize);
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('resize', onResize);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [promptOpen, touring]);
+
+  // Todo conteudo com texto passa pela medicao, inclusive fora do tour.
+  useLayoutEffect(() => {
+    const bubble = bubbleRef.current;
+    if (!bubble) return;
+    if (!bubble.textContent?.trim()) {
+      bubble.dataset.ready = 'false';
+      bubble.removeAttribute('data-placement');
+      return;
+    }
+    if (motionRef.current) {
+      bubble.dataset.ready = 'false';
+      return;
+    }
+    const preferAbove = !touring && !promptOpen;
+    positionBubble(dockRef.current, bubble, preferAbove);
+    // positionBubble mede o DOM depois do render; refs sao estaveis.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourStep, line, promptOpen, touring]);
 
   // ---- Sidebar: puxa o menu antes do tour -----------------------------------
   const pullSidebar = async (): Promise<void> => {
@@ -475,14 +714,10 @@ export function PetLayer() {
     const toggle = document.getElementById('sidebarToggle');
     if (!toggle) return;
 
-    const dock = dockRef.current;
-    if (dock) {
-      dock.classList.remove('is-centered');
-      placeDock(dock, toggle);
-    }
+    await settleDockTo(dockTargetPosition(toggle), false);
     showLine(SIDEBAR_PULL_LINE);
     await delay(SIDEBAR_PULL_MS);
-    (toggle as HTMLElement).click();
+    toggle.click();
     await delay(SIDEBAR_OPEN_MS);
     showLine(SIDEBAR_OPENED_LINE, 2000);
   };
@@ -493,6 +728,7 @@ export function PetLayer() {
     tourDoneRef.current = true;
     tourRef.current = null;
     currentStep.current = null;
+    promptOpenRef.current = false;
     if (positionTimer.current) {
       window.clearTimeout(positionTimer.current);
       positionTimer.current = undefined;
@@ -500,7 +736,6 @@ export function PetLayer() {
     setTouring(false);
     setTourStep(null);
     setCentered(false);
-    resetDockPosition(dockRef.current);
     demotePetLayer();
 
     const storageKey = `pet:tour-done:${key}`;
@@ -511,29 +746,36 @@ export function PetLayer() {
     } catch {
       void 0;
     }
-    showLine(seen ? TOUR_REPEAT_LINE : TOUR_DONE_LINE, 6000);
+    moveDockAndSettle(restPosition(), true, () => {
+      showLine(seen ? TOUR_REPEAT_LINE : TOUR_DONE_LINE, 6000);
+    });
   };
 
   const beginTour = async (steps: PetStep[], key: string) => {
     tourKeyRef.current = key;
     tourDoneRef.current = false;
+    promptOpenRef.current = false;
     setPromptOpen(false);
     setCentered(false);
     clearLine();
     setTourStep(null);
     setTouring(true);
-    resetDockPosition(dockRef.current);
     bringPetToFront();
 
+    await nextFrame();
+    await settleDockTo(restPosition(), true);
     await pullSidebar();
 
     const handle = await createTour(steps, {
       onStep: (step, index, total) => {
         bringPetToFront();
-        // O Driver já montou o layer/popover neste ponto: reabre o petRoot por
-        // último para ficar acima do overlay no top layer.
+        // O Driver ja montou o layer/popover neste ponto: reabre o petRoot por
+        // ultimo para ficar acima do overlay no top layer.
         promotePetLayer();
         clearLine();
+        arrivalGen.current += 1;
+        motionRef.current = true;
+        if (bubbleRef.current) bubbleRef.current.dataset.ready = 'false';
         setTourStep({ step, index, total });
         scheduleReposition(step);
       },
@@ -558,16 +800,19 @@ export function PetLayer() {
   const startProjectTour = async () => {
     if (!project) return;
     const { tag } = project;
+    promptOpenRef.current = false;
     setPromptOpen(false);
     setCentered(false);
     clearLine();
     setTouring(true);
+    await nextFrame();
+    await settleDockTo(restPosition(), true);
     await pullSidebar();
 
     const ready = await openProject(tag);
     if (!ready) {
-      resetDockPosition(dockRef.current);
       setTouring(false);
+      await settleDockTo(restPosition(), true);
       showLine(PROJECT_UNAVAILABLE_LINE, 6000);
       return;
     }
@@ -580,8 +825,8 @@ export function PetLayer() {
     if (modeRef.current.touring) return;
     const tag = currentProjectTag();
     setProject(tag ? { tag, title: projectTitle(tag) } : null);
-    resetDockPosition(dockRef.current);
     clearLine();
+    promptOpenRef.current = true;
     setTouring(false);
     setTourStep(null);
     setCentered(true);
@@ -589,8 +834,13 @@ export function PetLayer() {
   };
 
   const closePrompt = () => {
+    promptOpenRef.current = false;
     setPromptOpen(false);
     setCentered(false);
+    window.requestAnimationFrame(() => {
+      if (promptOpenRef.current || modeRef.current.touring) return;
+      moveDockAndSettle(restPosition(), true);
+    });
   };
 
   // ---- Teclado --------------------------------------------------------------
@@ -690,22 +940,8 @@ export function PetLayer() {
   return (
     <div className={layerClass}>
       <div ref={dockRef} className={centered ? 'pet-dock is-centered' : 'pet-dock'}>
-        <div
-          ref={bubbleRef}
-          className={
-            hasActions
-              ? 'pet-bubble has-actions driver-allowed-element'
-              : 'pet-bubble'
-          }
-          role={hasActions ? 'dialog' : 'status'}
-          aria-live={hasActions ? undefined : 'polite'}
-          aria-labelledby={hasActions ? 'pet-bubble-title' : undefined}
-          tabIndex={hasActions ? -1 : undefined}
-          onKeyDown={onBubbleKeyDown}
-        >
-          {bubbleBody}
-        </div>
         <button
+          ref={petRef}
           type="button"
           className="pet-pet"
           aria-label="Abrir o pet e o tutorial"
@@ -722,6 +958,21 @@ export function PetLayer() {
             blink
           />
         </button>
+      </div>
+      <div
+        ref={bubbleRef}
+        className={
+          hasActions
+            ? 'pet-bubble has-actions driver-allowed-element'
+            : 'pet-bubble'
+        }
+        role={hasActions ? 'dialog' : 'status'}
+        aria-live={hasActions ? undefined : 'polite'}
+        aria-labelledby={hasActions ? 'pet-bubble-title' : undefined}
+        tabIndex={hasActions ? -1 : undefined}
+        onKeyDown={onBubbleKeyDown}
+      >
+        {bubbleBody}
       </div>
     </div>
   );
