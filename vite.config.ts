@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 3000,
+    // Expõe o dev server na LAN para o celular abrir o controle pelo QR.
+    host: true,
     proxy: {
       '/mfe/members': { target: 'http://localhost:4201', changeOrigin: true, rewrite: (path) => path.replace(/^\/mfe\/members/, '') },
       '/mfe/projects': { target: 'http://localhost:4202', changeOrigin: true, rewrite: (path) => path.replace(/^\/mfe\/projects/, '') },

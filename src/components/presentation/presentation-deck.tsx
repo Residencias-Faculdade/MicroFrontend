@@ -2,6 +2,15 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEv
 import PaperCurlCarousel, { type PaperCurlItem } from '@/components/ui/paper-curl-carousel';
 import SlideEditor from '@/components/presentation/slide-editor';
 import SlideOrder from '@/components/presentation/slide-order';
+import {
+  createRoomCode,
+  isLocalHost,
+  remoteUrl,
+  startHost,
+  type HostHandle,
+  type RemoteCommand,
+  type RemoteSnapshot,
+} from '@/components/presentation/slide-remote';
 
 const SlideCanvas = lazy(() => import('@/components/presentation/slide-canvas'));
 
@@ -100,6 +109,15 @@ const ICON_LAYERS = (
   </svg>
 );
 
+const ICON_QR = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="3" width="7" height="7" rx="1" />
+    <rect x="14" y="3" width="7" height="7" rx="1" />
+    <rect x="3" y="14" width="7" height="7" rx="1" />
+    <path d="M14 14h3v3h-3zM20 14h1M14 20h1M18 18h3v3h-3z" />
+  </svg>
+);
+
 export default function PresentationDeck({
   items,
   onClose,
@@ -118,9 +136,17 @@ export default function PresentationDeck({
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [remoteOpen, setRemoteOpen] = useState(false);
+  const [remoteCode, setRemoteCode] = useState('');
+  const [remoteQr, setRemoteQr] = useState('');
+  const [remotePeers, setRemotePeers] = useState(0);
+  const [remoteError, setRemoteError] = useState<string | null>(null);
+  const [remoteHint, setRemoteHint] = useState<string | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const seeded = useRef(deckCache.length > 0);
+  const remoteHost = useRef<HostHandle | null>(null);
+  const remoteCommand = useRef<(command: RemoteCommand) => void>(() => undefined);
 
   const total = deck.length;
   const autoplay = prefs.auto && total > 1 ? prefs.interval : 0;
@@ -157,6 +183,7 @@ export default function PresentationDeck({
   useEffect(() => {
     const onChange = (): void => {
       setFullscreen(document.fullscreenElement === bodyRef.current);
+      setRemoteHint(null);
     };
     document.addEventListener('fullscreenchange', onChange);
     onChange();
@@ -187,6 +214,100 @@ export default function PresentationDeck({
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => undefined);
     }
+  }, []);
+
+  // ------------------------------------------------------- controle remoto
+
+  const applyRemoteCommand = useCallback(
+    (command: RemoteCommand): void => {
+      switch (command) {
+        case 'next':
+          if (total > 1) setIndex((current) => (current + 1) % total);
+          return;
+        case 'prev':
+          if (total > 1) setIndex((current) => (current - 1 + total) % total);
+          return;
+        case 'first':
+          setIndex(0);
+          return;
+        case 'last':
+          if (total > 0) setIndex(total - 1);
+          return;
+        case 'auto-on':
+          setPrefs((current) => ({ ...current, auto: true }));
+          return;
+        case 'auto-off':
+          setPrefs((current) => ({ ...current, auto: false }));
+          return;
+        case 'fullscreen':
+          if (document.fullscreenElement) {
+            exitFullscreen();
+            return;
+          }
+          enterFullscreen();
+          // Tela cheia nativa exige gesto na página do desktop; se o navegador
+          // recusar, oferecemos um botão para o usuário tocar.
+          window.setTimeout(() => {
+            if (!document.fullscreenElement) setRemoteHint('Toque para entrar em tela cheia');
+          }, 300);
+          return;
+        case 'close':
+          onClose();
+          return;
+        default:
+          return;
+      }
+    },
+    [total, enterFullscreen, exitFullscreen, onClose],
+  );
+
+  useEffect(() => {
+    remoteCommand.current = applyRemoteCommand;
+  }, [applyRemoteCommand]);
+
+  useEffect(() => {
+    remoteHost.current?.update({ index, total, auto: prefs.auto });
+  }, [index, total, prefs.auto]);
+
+  // O host da sala só existe enquanto a apresentação está montada.
+  useEffect(() => {
+    return () => {
+      remoteHost.current?.leave();
+      remoteHost.current = null;
+    };
+  }, []);
+
+  const openRemote = useCallback(async (): Promise<void> => {
+    if (remoteHost.current) return;
+    const code = createRoomCode();
+    setRemoteCode(code);
+    setRemoteQr('');
+    setRemotePeers(0);
+    setRemoteError(null);
+    setRemoteOpen(true);
+    try {
+      const { renderSVG } = await import('uqr');
+      setRemoteQr(renderSVG(remoteUrl(code), { ecc: 'M', border: 2, pixelSize: 8 }));
+    } catch {
+      /* Sem QR o código curto ainda permite digitar a URL no celular. */
+    }
+    try {
+      remoteHost.current = await startHost(
+        code,
+        (command) => remoteCommand.current(command),
+        setRemotePeers,
+      );
+      remoteHost.current.update({ index, total, auto: prefs.auto });
+    } catch {
+      setRemoteError('Não foi possível iniciar o controle. Verifique a conexão.');
+    }
+  }, [index, total, prefs.auto]);
+
+  const closeRemote = useCallback((): void => {
+    remoteHost.current?.leave();
+    remoteHost.current = null;
+    setRemoteOpen(false);
+    setRemotePeers(0);
   }, []);
 
   useEffect(() => {
@@ -427,6 +548,16 @@ export default function PresentationDeck({
           <button
             type="button"
             className="presentation-icon-btn"
+            onClick={() => void openRemote()}
+            aria-label="Controlar pelo celular"
+            title="Controlar pelo celular (QR)"
+            disabled={total === 0}
+          >
+            {ICON_QR}
+          </button>
+          <button
+            type="button"
+            className="presentation-icon-btn"
             onClick={enterFullscreen}
             aria-label="Ampliar apresentação"
             title="Ampliar"
@@ -570,6 +701,71 @@ export default function PresentationDeck({
             </button>
           </div>
         ) : null}
+
+      {remoteHint ? (
+        <button
+          type="button"
+          className="presentation-remote-hint"
+          onClick={() => {
+            setRemoteHint(null);
+            enterFullscreen();
+          }}
+        >
+          {remoteHint}
+        </button>
+      ) : null}
+
+      {remoteOpen ? (
+        <div
+          className="presentation-remote"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Controle pelo celular"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeRemote();
+          }}
+        >
+          <div className="presentation-remote-card">
+            <button
+              type="button"
+              className="presentation-remote-close"
+              onClick={closeRemote}
+              aria-label="Fechar"
+              title="Fechar"
+            >
+              ×
+            </button>
+            <p className="presentation-remote-kicker">Controle remoto</p>
+            <h2 className="presentation-remote-title">Use o celular como controle</h2>
+            <p className="presentation-remote-desc">
+              Aponte a câmera do celular para o QR. Não precisa instalar nada.
+            </p>
+            <div className="presentation-remote-qr">
+              {remoteQr ? (
+                <div dangerouslySetInnerHTML={{ __html: remoteQr }} />
+              ) : (
+                <span className="presentation-remote-spinner" aria-hidden="true" />
+              )}
+            </div>
+            <p className="presentation-remote-code">
+              Código <b>{remoteCode}</b>
+            </p>
+            <p
+              className="presentation-remote-status"
+              data-state={remoteError ? 'error' : remotePeers > 0 ? 'connected' : 'waiting'}
+            >
+              <span className="presentation-remote-dot" aria-hidden="true" />
+              {remoteError ?? (remotePeers > 0 ? 'Celular conectado' : 'Aguardando o celular…')}
+            </p>
+            {isLocalHost() ? (
+              <p className="presentation-remote-warn">
+                Você está em <code>localhost</code>. Abra o site pelo IP da rede (ex.:{' '}
+                <code>http://192.168.x.x:3000</code>) para o celular acessar.
+              </p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       {playerOpen && video ? (
         <div
