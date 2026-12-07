@@ -4033,3 +4033,19 @@ html[data-docs-theme="dark"] .site-header.docs-active .avatar-btn:hover {
   cursor: pointer;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
 }
+
+.presentation-icon-btn.is-connected {
+  position: relative;
+}
+
+.presentation-icon-btn.is-connected::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}

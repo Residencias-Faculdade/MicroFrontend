@@ -278,7 +278,11 @@ export default function PresentationDeck({
   }, []);
 
   const openRemote = useCallback(async (): Promise<void> => {
-    if (remoteHost.current) return;
+    // Já existe uma sala (o modal foi fechado sem desconectar): só reabre.
+    if (remoteHost.current) {
+      setRemoteOpen(true);
+      return;
+    }
     const code = createRoomCode();
     setRemoteCode(code);
     setRemoteQr('');
@@ -303,11 +307,10 @@ export default function PresentationDeck({
     }
   }, [index, total, prefs.auto]);
 
+  // Fechar o modal apenas esconde o QR; o celular continua conectado e pode
+  // seguir controlando. A sala só é encerrada quando a apresentação fecha.
   const closeRemote = useCallback((): void => {
-    remoteHost.current?.leave();
-    remoteHost.current = null;
     setRemoteOpen(false);
-    setRemotePeers(0);
   }, []);
 
   useEffect(() => {
@@ -554,10 +557,11 @@ export default function PresentationDeck({
           />
           <button
             type="button"
-            className="presentation-icon-btn"
+            data-remote-toggle
+            className={'presentation-icon-btn' + (remotePeers > 0 ? ' is-connected' : '')}
             onClick={() => void openRemote()}
-            aria-label="Controlar pelo celular"
-            title="Controlar pelo celular (QR)"
+            aria-label={remotePeers > 0 ? 'Controle pelo celular conectado' : 'Controlar pelo celular'}
+            title={remotePeers > 0 ? 'Controle conectado (ver QR)' : 'Controlar pelo celular (QR)'}
             disabled={total === 0}
           >
             {ICON_QR}
