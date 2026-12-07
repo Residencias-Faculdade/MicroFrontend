@@ -11,9 +11,11 @@ import {
   type RemoteCanvasPayload,
   type RemoteCommand,
   type RemoteSnapshot,
+  type RemoteView,
 } from '@/components/presentation/slide-remote';
 
 const SlideCanvas = lazy(() => import('@/components/presentation/slide-canvas'));
+import type { SlideCanvasHandle } from '@/components/presentation/slide-canvas';
 
 export type PresentationDeckProps = {
   items: PaperCurlItem[];
@@ -149,6 +151,8 @@ export default function PresentationDeck({
   const remoteHost = useRef<HostHandle | null>(null);
   const remoteCommand = useRef<(command: RemoteCommand) => void>(() => undefined);
   const remoteCanvas = useRef<() => void>(() => undefined);
+  const canvasHandle = useRef<SlideCanvasHandle | null>(null);
+  const pendingView = useRef<RemoteView | null>(null);
 
   const total = deck.length;
   const currentItem = deck[index];
@@ -245,8 +249,11 @@ export default function PresentationDeck({
         case 'video':
           if (currentItem?.video) setPlayerOpen((open) => !open);
           return;
-        case 'canvas':
-          if ((currentItem?.diagrams?.length ?? 0) > 0) setCanvasOpen((open) => !open);
+        case 'canvas-open':
+          if ((currentItem?.diagrams?.length ?? 0) > 0) setCanvasOpen(true);
+          return;
+        case 'canvas-close':
+          setCanvasOpen(false);
           return;
         case 'fullscreen':
           if (document.fullscreenElement) {
@@ -288,9 +295,24 @@ export default function PresentationDeck({
     remoteCanvas.current = sendCanvasPayload;
   }, [sendCanvasPayload]);
 
+  // O celular manda a transformação (zoom/pan) e o quadro do desktop acompanha.
+  const applyRemoteView = useCallback((view: RemoteView): void => {
+    pendingView.current = view;
+    canvasHandle.current?.apply(view);
+  }, []);
+
+  const registerCanvasHandle = useCallback((handle: SlideCanvasHandle | null): void => {
+    canvasHandle.current = handle;
+    if (handle && pendingView.current) handle.apply(pendingView.current);
+  }, []);
+
+  const remoteView = useRef(applyRemoteView);
+  remoteView.current = applyRemoteView;
+
   // Abriu o quadro (pelo desktop ou pelo celular): envia o conteúdo para o celular.
   useEffect(() => {
     if (canvasOpen) sendCanvasPayload();
+    else pendingView.current = null;
   }, [canvasOpen, sendCanvasPayload]);
 
   useEffect(() => {
@@ -337,6 +359,7 @@ export default function PresentationDeck({
         (command) => remoteCommand.current(command),
         setRemotePeers,
         () => remoteCanvas.current(),
+        (view) => remoteView.current(view),
       );
       remoteHost.current.update({
         index,
@@ -869,6 +892,7 @@ export default function PresentationDeck({
             diagrams={diagrams}
             title={currentItem?.title}
             onClose={() => setCanvasOpen(false)}
+            onHandle={registerCanvasHandle}
           />
         </Suspense>
       ) : null}

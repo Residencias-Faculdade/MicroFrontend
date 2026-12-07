@@ -1,17 +1,25 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   TransformComponent,
   TransformWrapper,
   useControls,
   useTransformComponent,
 } from 'react-zoom-pan-pinch';
+import type { RemoteView } from './slide-remote';
 
 export type SlideCanvasDiagram = { svg: string; title?: string } | { src: string; title?: string };
+
+/** API imperativa para o controle remoto mover/zoom o quadro sem re-renderizar. */
+export type SlideCanvasHandle = {
+  apply: (view: RemoteView) => void;
+};
 
 export type SlideCanvasProps = {
   diagrams: SlideCanvasDiagram[];
   title?: string;
   onClose: () => void;
+  /** Recebe a API para aplicar as transformações enviadas pelo celular. */
+  onHandle?: (handle: SlideCanvasHandle | null) => void;
 };
 
 function ScaleBadge() {
@@ -21,6 +29,35 @@ function ScaleBadge() {
       {Math.round(scale * 100)}%
     </span>
   );
+}
+
+/**
+ * Liga o quadro ao controle remoto. Quando há um `onHandle` (apresentação), o
+ * enquadramento inicial é feito aqui mesmo em vez do `fitOnInit` da lib — assim
+ * um "layout inicial" assíncrono não sobrescreve o zoom/pan vindo do celular.
+ */
+function ViewBridge({ onHandle }: { onHandle?: (handle: SlideCanvasHandle | null) => void }) {
+  const { setTransform, fitToView } = useControls();
+  const hasRemote = useRef(false);
+  useEffect(() => {
+    if (!onHandle) return;
+    const fitTimers = [60, 300].map((delay) =>
+      window.setTimeout(() => {
+        if (!hasRemote.current) void fitToView();
+      }, delay),
+    );
+    onHandle({
+      apply: (view) => {
+        hasRemote.current = true;
+        void setTransform(view.positionX, view.positionY, view.scale, 0);
+      },
+    });
+    return () => {
+      onHandle(null);
+      fitTimers.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, [onHandle, setTransform, fitToView]);
+  return null;
 }
 
 function CanvasToolbar({ onClose }: { onClose: () => void }) {
@@ -58,7 +95,7 @@ function CanvasToolbar({ onClose }: { onClose: () => void }) {
  * legible while presenting, and this opens the original SVG on an unbounded
  * surface that can be zoomed and panned anywhere (wheel/pinch + drag).
  */
-export default function SlideCanvas({ diagrams, title, onClose }: SlideCanvasProps) {
+export default function SlideCanvas({ diagrams, title, onClose, onHandle }: SlideCanvasProps) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
@@ -83,14 +120,15 @@ export default function SlideCanvas({ diagrams, title, onClose }: SlideCanvasPro
         minScale={0.08}
         maxScale={10}
         limitToBounds={false}
-        centerOnInit
-        fitOnInit
+        centerOnInit={!onHandle}
+        fitOnInit={!onHandle}
         smooth={false}
         wheel={{ step: 0.12 }}
         doubleClick={{ mode: 'zoomIn', step: 0.7 }}
         panning={{ velocityDisabled: true }}
       >
         <CanvasToolbar onClose={onClose} />
+        <ViewBridge onHandle={onHandle} />
         <TransformComponent
           wrapperClass="mc-viewport"
           contentClass="mc-content"

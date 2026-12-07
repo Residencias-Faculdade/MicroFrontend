@@ -21,7 +21,8 @@ export type RemoteCommand =
   | 'fullscreen'
   | 'close'
   | 'video'
-  | 'canvas'
+  | 'canvas-open'
+  | 'canvas-close'
   | 'canvas-request';
 
 export type RemoteSnapshot = {
@@ -43,6 +44,13 @@ export type RemoteCanvasDiagram = { svg: string; title?: string } | { src: strin
 export type RemoteCanvasPayload = {
   title: string | null;
   diagrams: RemoteCanvasDiagram[];
+};
+
+/** Transformação do quadro (zoom/pan) para espelhar celular ↔ desktop. */
+export type RemoteView = {
+  scale: number;
+  positionX: number;
+  positionY: number;
 };
 
 export type RemoteStatus = 'connecting' | 'waiting' | 'connected' | 'error';
@@ -89,12 +97,14 @@ export async function startHost(
   onCommand: (command: RemoteCommand) => void,
   onPeers: (count: number) => void,
   onCanvasRequest: () => void,
+  onView: (view: RemoteView) => void,
 ): Promise<HostHandle> {
   const { joinRoom } = await import('trystero');
   const room = joinRoom({ appId: APP_ID }, `slides-${code}`);
   const command = room.makeAction<RemoteCommand>('cmd');
   const state = room.makeAction<RemoteSnapshot>('state');
   const canvas = room.makeAction<RemoteCanvasPayload>('canvas');
+  const view = room.makeAction<RemoteView>('view');
 
   let snapshot: RemoteSnapshot | null = null;
   let peers = 0;
@@ -106,6 +116,10 @@ export async function startHost(
       return;
     }
     onCommand(payload as RemoteCommand);
+  });
+
+  view.onMessage((payload) => {
+    if (payload && typeof payload === 'object') onView(payload as RemoteView);
   });
 
   room.onPeerJoin(() => {
@@ -142,6 +156,7 @@ export async function startHost(
 export type ControllerHandle = {
   send: (command: RemoteCommand) => void;
   requestCanvas: () => void;
+  sendView: (view: RemoteView) => void;
   leave: () => void;
 };
 
@@ -158,6 +173,7 @@ export async function startController(
   const command = room.makeAction<RemoteCommand>('cmd');
   const state = room.makeAction<RemoteSnapshot>('state');
   const canvas = room.makeAction<RemoteCanvasPayload>('canvas');
+  const view = room.makeAction<RemoteView>('view');
 
   let peers = 0;
 
@@ -191,6 +207,9 @@ export async function startController(
     },
     requestCanvas() {
       void command.send('canvas-request').catch(() => undefined);
+    },
+    sendView(next) {
+      void view.send(next).catch(() => undefined);
     },
     leave() {
       void room.leave().catch(() => undefined);

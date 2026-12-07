@@ -51,7 +51,6 @@ export default function RemoteControl({ code }: { code: string }) {
   const [status, setStatus] = useState<RemoteStatus>('connecting');
   const [snapshot, setSnapshot] = useState<RemoteSnapshot | null>(null);
   const [canvasData, setCanvasData] = useState<RemoteCanvasPayload | null>(null);
-  const [canvasView, setCanvasView] = useState(false);
   const handleRef = useRef<ControllerHandle | null>(null);
   const swipe = useRef({ x: 0, y: 0, active: false });
 
@@ -66,10 +65,7 @@ export default function RemoteControl({ code }: { code: string }) {
         if (alive) setStatus(next);
       },
       (payload) => {
-        if (alive) {
-          setCanvasData(payload);
-          setCanvasView(true);
-        }
+        if (alive) setCanvasData(payload);
       },
     )
       .then((handle) => {
@@ -91,20 +87,21 @@ export default function RemoteControl({ code }: { code: string }) {
   }, []);
 
   const currentIndex = snapshot?.index ?? 0;
-  // Trocar de slide fecha o espelho do quadro (o conteúdo é do slide anterior).
+  // O conteúdo do quadro é do slide anterior; ao trocar de slide descartamos.
   useEffect(() => {
-    setCanvasView(false);
+    setCanvasData(null);
   }, [currentIndex]);
 
   const openCanvas = useCallback(() => {
-    // Já está espelhado: fecha. Senão pede o quadro atual ao desktop, que
-    // responde com o payload e abre a visualização (onCanvas).
-    if (canvasView) {
-      setCanvasView(false);
-      return;
-    }
-    handleRef.current?.requestCanvas();
-  }, [canvasView]);
+    // Alterna o quadro no desktop; o celular passa a espelhar quando ele abre
+    // (snapshot.canvasOpen) e o conteúdo chega (canvasData).
+    handleRef.current?.send(snapshot?.canvasOpen ? 'canvas-close' : 'canvas-open');
+  }, [snapshot?.canvasOpen]);
+
+  // Quadro aberto no desktop mas ainda sem o conteúdo (ex.: reconexão).
+  useEffect(() => {
+    if (snapshot?.canvasOpen && !canvasData) handleRef.current?.requestCanvas();
+  }, [snapshot?.canvasOpen, canvasData]);
 
   const auto = snapshot?.auto ?? false;
   const index = snapshot?.index ?? 0;
@@ -112,6 +109,7 @@ export default function RemoteControl({ code }: { code: string }) {
   const hasVideo = snapshot?.video ?? false;
   const videoOpen = snapshot?.videoOpen ?? false;
   const hasCanvas = snapshot?.canvas ?? false;
+  const canvasOpen = snapshot?.canvasOpen ?? false;
   const progress = total > 0 ? ((index + 1) / total) * 100 : 0;
 
   const onPointerDown = (event: ReactPointerEvent): void => {
@@ -173,9 +171,9 @@ export default function RemoteControl({ code }: { code: string }) {
           {hasCanvas ? (
             <button
               type="button"
-              className={'slide-remote-action' + (canvasView ? ' is-on' : '')}
+              className={'slide-remote-action' + (canvasOpen ? ' is-on' : '')}
               onClick={openCanvas}
-              aria-pressed={canvasView}
+              aria-pressed={canvasOpen}
             >
               {ICON_CANVAS}
               <span>Visualizar quadro</span>
@@ -194,9 +192,13 @@ export default function RemoteControl({ code }: { code: string }) {
         <button type="button" className="is-danger" onClick={() => send('close')}>Sair</button>
       </footer>
 
-      {canvasView && canvasData ? (
+      {canvasOpen && canvasData ? (
         <Suspense fallback={null}>
-          <RemoteCanvas payload={canvasData} onClose={() => setCanvasView(false)} />
+          <RemoteCanvas
+            payload={canvasData}
+            onClose={() => send('canvas-close')}
+            onViewChange={(view) => handleRef.current?.sendView(view)}
+          />
         </Suspense>
       ) : null}
     </div>

@@ -1,11 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   TransformComponent,
   TransformWrapper,
   useControls,
   useTransformComponent,
+  type ReactZoomPanPinchRef,
 } from 'react-zoom-pan-pinch';
-import type { RemoteCanvasPayload } from './slide-remote';
+import type { RemoteCanvasPayload, RemoteView } from './slide-remote';
 
 function ScaleBadge() {
   const scale = useTransformComponent(({ state }) => state.scale);
@@ -50,10 +51,23 @@ function Toolbar({ title, onClose }: { title: string; onClose: () => void }) {
 export default function RemoteCanvas({
   payload,
   onClose,
+  onViewChange,
 }: {
   payload: RemoteCanvasPayload;
   onClose: () => void;
+  onViewChange?: (view: RemoteView) => void;
 }) {
+  const lastSent = useRef(0);
+  const sendView = (ref: ReactZoomPanPinchRef, force = false): void => {
+    if (!onViewChange) return;
+    const now = Date.now();
+    // O evento dispara a cada frame; ~60ms já dá fluidez e evita inundar a rede.
+    if (!force && now - lastSent.current < 60) return;
+    lastSent.current = now;
+    const { scale, positionX, positionY } = ref.state;
+    onViewChange({ scale, positionX, positionY });
+  };
+
   return (
     <div className="src-overlay" role="dialog" aria-modal="true" aria-label={payload.title ?? 'Quadro'}>
       <TransformWrapper
@@ -66,6 +80,10 @@ export default function RemoteCanvas({
         smooth={false}
         doubleClick={{ mode: 'zoomIn', step: 0.7 }}
         panning={{ velocityDisabled: true }}
+        onTransform={(ref) => sendView(ref)}
+        onZoomStop={(ref) => sendView(ref, true)}
+        onPanningStop={(ref) => sendView(ref, true)}
+        onInit={(ref) => sendView(ref, true)}
       >
         <Toolbar title={payload.title ?? 'Quadro'} onClose={onClose} />
         <AutoFit />
