@@ -8,6 +8,7 @@ import {
   remoteUrl,
   startHost,
   type HostHandle,
+  type RemoteCanvasPayload,
   type RemoteCommand,
   type RemoteSnapshot,
 } from '@/components/presentation/slide-remote';
@@ -147,8 +148,10 @@ export default function PresentationDeck({
   const seeded = useRef(deckCache.length > 0);
   const remoteHost = useRef<HostHandle | null>(null);
   const remoteCommand = useRef<(command: RemoteCommand) => void>(() => undefined);
+  const remoteCanvas = useRef<() => void>(() => undefined);
 
   const total = deck.length;
+  const currentItem = deck[index];
   const autoplay = prefs.auto && total > 1 ? prefs.interval : 0;
   const ready = total > 0;
 
@@ -239,6 +242,12 @@ export default function PresentationDeck({
         case 'auto-off':
           setPrefs((current) => ({ ...current, auto: false }));
           return;
+        case 'video':
+          if (currentItem?.video) setPlayerOpen((open) => !open);
+          return;
+        case 'canvas':
+          if ((currentItem?.diagrams?.length ?? 0) > 0) setCanvasOpen((open) => !open);
+          return;
         case 'fullscreen':
           if (document.fullscreenElement) {
             exitFullscreen();
@@ -258,16 +267,43 @@ export default function PresentationDeck({
           return;
       }
     },
-    [total, enterFullscreen, exitFullscreen, onClose],
+    [total, currentItem, enterFullscreen, exitFullscreen, onClose],
   );
 
   useEffect(() => {
     remoteCommand.current = applyRemoteCommand;
   }, [applyRemoteCommand]);
 
+  // Diagramas do slide atual para o celular espelhar o quadro.
+  const sendCanvasPayload = useCallback((): void => {
+    if (!currentItem?.diagrams?.length) return;
+    const payload: RemoteCanvasPayload = {
+      title: currentItem.title ?? null,
+      diagrams: currentItem.diagrams,
+    };
+    remoteHost.current?.sendCanvas(payload);
+  }, [currentItem]);
+
   useEffect(() => {
-    remoteHost.current?.update({ index, total, auto: prefs.auto });
-  }, [index, total, prefs.auto]);
+    remoteCanvas.current = sendCanvasPayload;
+  }, [sendCanvasPayload]);
+
+  // Abriu o quadro (pelo desktop ou pelo celular): envia o conteúdo para o celular.
+  useEffect(() => {
+    if (canvasOpen) sendCanvasPayload();
+  }, [canvasOpen, sendCanvasPayload]);
+
+  useEffect(() => {
+    remoteHost.current?.update({
+      index,
+      total,
+      auto: prefs.auto,
+      video: !!currentItem?.video,
+      videoOpen: playerOpen,
+      canvas: (currentItem?.diagrams?.length ?? 0) > 0,
+      canvasOpen: canvasOpen && (currentItem?.diagrams?.length ?? 0) > 0,
+    });
+  }, [index, total, prefs.auto, currentItem, playerOpen, canvasOpen]);
 
   // O host da sala só existe enquanto a apresentação está montada.
   useEffect(() => {
@@ -300,12 +336,21 @@ export default function PresentationDeck({
         code,
         (command) => remoteCommand.current(command),
         setRemotePeers,
+        () => remoteCanvas.current(),
       );
-      remoteHost.current.update({ index, total, auto: prefs.auto });
+      remoteHost.current.update({
+        index,
+        total,
+        auto: prefs.auto,
+        video: !!currentItem?.video,
+        videoOpen: playerOpen,
+        canvas: (currentItem?.diagrams?.length ?? 0) > 0,
+        canvasOpen: canvasOpen && (currentItem?.diagrams?.length ?? 0) > 0,
+      });
     } catch {
       setRemoteError('Não foi possível iniciar o controle. Verifique a conexão.');
     }
-  }, [index, total, prefs.auto]);
+  }, [index, total, prefs.auto, currentItem, playerOpen, canvasOpen]);
 
   // Fechar o modal apenas esconde o QR; o celular continua conectado e pode
   // seguir controlando. A sala só é encerrada quando a apresentação fecha.
@@ -461,7 +506,6 @@ export default function PresentationDeck({
     }
   };
 
-  const currentItem = deck[index];
   const video = currentItem?.video;
   const diagrams = currentItem?.diagrams ?? [];
   // Web Crypto (exigido pelo WebRTC do controle) só existe em contexto seguro.

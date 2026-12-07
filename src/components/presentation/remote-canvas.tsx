@@ -1,0 +1,93 @@
+import { useEffect } from 'react';
+import {
+  TransformComponent,
+  TransformWrapper,
+  useControls,
+  useTransformComponent,
+} from 'react-zoom-pan-pinch';
+import type { RemoteCanvasPayload } from './slide-remote';
+
+function ScaleBadge() {
+  const scale = useTransformComponent(({ state }) => state.scale);
+  return <span className="src-scale">{Math.round(scale * 100)}%</span>;
+}
+
+/**
+ * O `fitOnInit` pode medir o conteúdo antes do SVG entrar no layout. Em vez de
+ * depender dele, ajustamos à tela logo após a montagem (e uma vez mais quando o
+ * layout assenta), para o celular abrir o quadro inteiro visível.
+ */
+function AutoFit() {
+  const { fitToView } = useControls();
+  useEffect(() => {
+    const first = window.setTimeout(() => void fitToView(), 50);
+    const settle = window.setTimeout(() => void fitToView(), 320);
+    return () => {
+      window.clearTimeout(first);
+      window.clearTimeout(settle);
+    };
+  }, [fitToView]);
+  return null;
+}
+
+function Toolbar({ title, onClose }: { title: string; onClose: () => void }) {
+  const { zoomIn, zoomOut, fitToView } = useControls();
+  return (
+    <header className="src-bar">
+      <span className="src-title">{title}</span>
+      <div className="src-tools">
+        <button type="button" onClick={() => void zoomOut()} aria-label="Diminuir zoom">−</button>
+        <ScaleBadge />
+        <button type="button" onClick={() => void zoomIn()} aria-label="Ampliar zoom">+</button>
+        <button type="button" onClick={() => void fitToView()} aria-label="Ajustar à tela">Ajustar</button>
+        <button type="button" className="src-close" onClick={onClose} aria-label="Fechar quadro">Fechar</button>
+      </div>
+    </header>
+  );
+}
+
+/** Quadro espelhado no celular: pinça, arrasto e duplo toque para zoom. */
+export default function RemoteCanvas({
+  payload,
+  onClose,
+}: {
+  payload: RemoteCanvasPayload;
+  onClose: () => void;
+}) {
+  return (
+    <div className="src-overlay" role="dialog" aria-modal="true" aria-label={payload.title ?? 'Quadro'}>
+      <TransformWrapper
+        initialScale={1}
+        minScale={0.08}
+        maxScale={10}
+        limitToBounds={false}
+        centerOnInit
+        fitOnInit
+        smooth={false}
+        doubleClick={{ mode: 'zoomIn', step: 0.7 }}
+        panning={{ velocityDisabled: true }}
+      >
+        <Toolbar title={payload.title ?? 'Quadro'} onClose={onClose} />
+        <AutoFit />
+        <TransformComponent wrapperClass="src-viewport" contentClass="src-content">
+          <div className="src-board">
+            {payload.diagrams.map((diagram, index) => (
+              <figure className="src-diagram" key={index}>
+                {diagram.title ? <figcaption className="src-diagram-label">{diagram.title}</figcaption> : null}
+                {'src' in diagram ? (
+                  <img className="src-diagram-img" src={diagram.src} alt={diagram.title ?? 'Imagem do slide'} />
+                ) : (
+                  <div
+                    className="src-diagram-svg"
+                    // SVG gerado pelo Mermaid a partir do conteúdo do próprio slide.
+                    dangerouslySetInnerHTML={{ __html: diagram.svg }}
+                  />
+                )}
+              </figure>
+            ))}
+          </div>
+        </TransformComponent>
+      </TransformWrapper>
+    </div>
+  );
+}

@@ -19,12 +19,30 @@ export type RemoteCommand =
   | 'auto-on'
   | 'auto-off'
   | 'fullscreen'
-  | 'close';
+  | 'close'
+  | 'video'
+  | 'canvas'
+  | 'canvas-request';
 
 export type RemoteSnapshot = {
   index: number;
   total: number;
   auto: boolean;
+  /** O slide atual tem vídeo incorporado. */
+  video: boolean;
+  /** O player de vídeo está aberto no desktop. */
+  videoOpen: boolean;
+  /** O slide atual tem diagramas para o quadro. */
+  canvas: boolean;
+  /** O quadro está aberto no desktop. */
+  canvasOpen: boolean;
+};
+
+export type RemoteCanvasDiagram = { svg: string; title?: string } | { src: string; title?: string };
+
+export type RemoteCanvasPayload = {
+  title: string | null;
+  diagrams: RemoteCanvasDiagram[];
 };
 
 export type RemoteStatus = 'connecting' | 'waiting' | 'connected' | 'error';
@@ -60,6 +78,8 @@ export type HostHandle = {
   /** Resolve quando o relay de sinalização conectou (não espera o celular). */
   ready: Promise<void>;
   update: (snapshot: RemoteSnapshot) => void;
+  /** Envia os diagramas do quadro atual para o celular espelhar. */
+  sendCanvas: (payload: RemoteCanvasPayload) => void;
   leave: () => void;
 };
 
@@ -68,17 +88,24 @@ export async function startHost(
   code: string,
   onCommand: (command: RemoteCommand) => void,
   onPeers: (count: number) => void,
+  onCanvasRequest: () => void,
 ): Promise<HostHandle> {
   const { joinRoom } = await import('trystero');
   const room = joinRoom({ appId: APP_ID }, `slides-${code}`);
   const command = room.makeAction<RemoteCommand>('cmd');
   const state = room.makeAction<RemoteSnapshot>('state');
+  const canvas = room.makeAction<RemoteCanvasPayload>('canvas');
 
   let snapshot: RemoteSnapshot | null = null;
   let peers = 0;
 
   command.onMessage((payload) => {
-    if (typeof payload === 'string') onCommand(payload as RemoteCommand);
+    if (typeof payload !== 'string') return;
+    if (payload === 'canvas-request') {
+      onCanvasRequest();
+      return;
+    }
+    onCommand(payload as RemoteCommand);
   });
 
   room.onPeerJoin(() => {
@@ -103,6 +130,9 @@ export async function startHost(
       snapshot = next;
       if (peers > 0) void state.send(next).catch(() => undefined);
     },
+    sendCanvas(payload) {
+      if (peers > 0) void canvas.send(payload).catch(() => undefined);
+    },
     leave() {
       void room.leave().catch(() => undefined);
     },
@@ -111,6 +141,7 @@ export async function startHost(
 
 export type ControllerHandle = {
   send: (command: RemoteCommand) => void;
+  requestCanvas: () => void;
   leave: () => void;
 };
 
@@ -119,17 +150,22 @@ export async function startController(
   code: string,
   onSnapshot: (snapshot: RemoteSnapshot) => void,
   onStatus: (status: RemoteStatus) => void,
+  onCanvas: (payload: RemoteCanvasPayload) => void,
 ): Promise<ControllerHandle> {
   onStatus('connecting');
   const { joinRoom } = await import('trystero');
   const room = joinRoom({ appId: APP_ID }, `slides-${code}`);
   const command = room.makeAction<RemoteCommand>('cmd');
   const state = room.makeAction<RemoteSnapshot>('state');
+  const canvas = room.makeAction<RemoteCanvasPayload>('canvas');
 
   let peers = 0;
 
   state.onMessage((payload) => {
     if (payload && typeof payload === 'object') onSnapshot(payload as RemoteSnapshot);
+  });
+  canvas.onMessage((payload) => {
+    if (payload && typeof payload === 'object') onCanvas(payload as RemoteCanvasPayload);
   });
 
   room.onPeerJoin(() => {
@@ -152,6 +188,9 @@ export async function startController(
   return {
     send(next) {
       void command.send(next).catch(() => undefined);
+    },
+    requestCanvas() {
+      void command.send('canvas-request').catch(() => undefined);
     },
     leave() {
       void room.leave().catch(() => undefined);

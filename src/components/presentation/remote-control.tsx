@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   startController,
   type ControllerHandle,
+  type RemoteCanvasPayload,
   type RemoteCommand,
   type RemoteSnapshot,
   type RemoteStatus,
 } from './slide-remote';
 import './remote-control.css';
+
+const RemoteCanvas = lazy(() => import('./remote-canvas'));
 
 const STATUS_LABEL: Record<RemoteStatus, string> = {
   connecting: 'Conectando…',
@@ -27,6 +30,19 @@ const ICON_NEXT = (
   </svg>
 );
 
+const ICON_VIDEO = (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M8 5v14l11-7z" />
+  </svg>
+);
+
+const ICON_CANVAS = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="14" rx="2" />
+    <path d="M8 21h8M12 18v3" />
+  </svg>
+);
+
 /**
  * Página aberta no celular pelo QR (`?remote=<código>`). É só um controle:
  * não monta a apresentação nem carrega a documentação.
@@ -34,6 +50,8 @@ const ICON_NEXT = (
 export default function RemoteControl({ code }: { code: string }) {
   const [status, setStatus] = useState<RemoteStatus>('connecting');
   const [snapshot, setSnapshot] = useState<RemoteSnapshot | null>(null);
+  const [canvasData, setCanvasData] = useState<RemoteCanvasPayload | null>(null);
+  const [canvasView, setCanvasView] = useState(false);
   const handleRef = useRef<ControllerHandle | null>(null);
   const swipe = useRef({ x: 0, y: 0, active: false });
 
@@ -46,6 +64,12 @@ export default function RemoteControl({ code }: { code: string }) {
       },
       (next) => {
         if (alive) setStatus(next);
+      },
+      (payload) => {
+        if (alive) {
+          setCanvasData(payload);
+          setCanvasView(true);
+        }
       },
     )
       .then((handle) => {
@@ -66,9 +90,28 @@ export default function RemoteControl({ code }: { code: string }) {
     handleRef.current?.send(command);
   }, []);
 
+  const currentIndex = snapshot?.index ?? 0;
+  // Trocar de slide fecha o espelho do quadro (o conteúdo é do slide anterior).
+  useEffect(() => {
+    setCanvasView(false);
+  }, [currentIndex]);
+
+  const openCanvas = useCallback(() => {
+    // Já está espelhado: fecha. Senão pede o quadro atual ao desktop, que
+    // responde com o payload e abre a visualização (onCanvas).
+    if (canvasView) {
+      setCanvasView(false);
+      return;
+    }
+    handleRef.current?.requestCanvas();
+  }, [canvasView]);
+
   const auto = snapshot?.auto ?? false;
   const index = snapshot?.index ?? 0;
   const total = snapshot?.total ?? 0;
+  const hasVideo = snapshot?.video ?? false;
+  const videoOpen = snapshot?.videoOpen ?? false;
+  const hasCanvas = snapshot?.canvas ?? false;
   const progress = total > 0 ? ((index + 1) / total) * 100 : 0;
 
   const onPointerDown = (event: ReactPointerEvent): void => {
@@ -114,6 +157,33 @@ export default function RemoteControl({ code }: { code: string }) {
         </button>
       </main>
 
+      {hasVideo || hasCanvas ? (
+        <div className={'slide-remote-actions' + (hasVideo && hasCanvas ? ' two' : '')}>
+          {hasVideo ? (
+            <button
+              type="button"
+              className={'slide-remote-action' + (videoOpen ? ' is-on' : '')}
+              onClick={() => send('video')}
+              aria-pressed={videoOpen}
+            >
+              {ICON_VIDEO}
+              <span>{videoOpen ? 'Fechar vídeo' : 'Assistir vídeo'}</span>
+            </button>
+          ) : null}
+          {hasCanvas ? (
+            <button
+              type="button"
+              className={'slide-remote-action' + (canvasView ? ' is-on' : '')}
+              onClick={openCanvas}
+              aria-pressed={canvasView}
+            >
+              {ICON_CANVAS}
+              <span>Visualizar quadro</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       <footer className="slide-remote-foot">
         <button type="button" onClick={() => send('first')}>Início</button>
         <button type="button" className={auto ? 'is-on' : ''} onClick={() => send(auto ? 'auto-off' : 'auto-on')}>
@@ -123,6 +193,12 @@ export default function RemoteControl({ code }: { code: string }) {
         <button type="button" onClick={() => send('last')}>Fim</button>
         <button type="button" className="is-danger" onClick={() => send('close')}>Sair</button>
       </footer>
+
+      {canvasView && canvasData ? (
+        <Suspense fallback={null}>
+          <RemoteCanvas payload={canvasData} onClose={() => setCanvasView(false)} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }
