@@ -39,9 +39,14 @@ function ScaleBadge() {
 function ViewBridge({ onHandle }: { onHandle?: (handle: SlideCanvasHandle | null) => void }) {
   const { setTransform, fitToView } = useControls();
   const hasRemote = useRef(false);
+  const fitTimers = useRef<number[]>([]);
+  const cancelFit = () => {
+    fitTimers.current.forEach((timer) => window.clearTimeout(timer));
+    fitTimers.current = [];
+  };
   useEffect(() => {
     if (!onHandle) return;
-    const fitTimers = [60, 300].map((delay) =>
+    fitTimers.current = [60, 300].map((delay) =>
       window.setTimeout(() => {
         if (!hasRemote.current) void fitToView();
       }, delay),
@@ -49,12 +54,14 @@ function ViewBridge({ onHandle }: { onHandle?: (handle: SlideCanvasHandle | null
     onHandle({
       apply: (view) => {
         hasRemote.current = true;
+        // O celular já mandou o enquadramento: nenhum ajuste pendente pode vencer.
+        cancelFit();
         void setTransform(view.positionX, view.positionY, view.scale, 0);
       },
     });
     return () => {
       onHandle(null);
-      fitTimers.forEach((timer) => window.clearTimeout(timer));
+      cancelFit();
     };
   }, [onHandle, setTransform, fitToView]);
   return null;
