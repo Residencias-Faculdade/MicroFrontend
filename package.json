@@ -12,6 +12,7 @@
     "docs:medium": "node scripts/build-medium-snapshot.mjs"
   },
   "dependencies": {
+    "driver.js": "^1.14.0",
     "html-to-image": "^1.11.13",
     "keycloak-js": "^26.2.0",
     "mermaid": "^12.4.1",

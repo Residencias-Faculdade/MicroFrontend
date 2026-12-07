@@ -42,3 +42,7 @@ keycloak-data/
 .env
 .env.local
 .env.*.local
+
+# Apresentacao (material local, nao publicar)
+apresentacao/
+Apresentacao_APIcenter_SEFAZ-SE.pdf

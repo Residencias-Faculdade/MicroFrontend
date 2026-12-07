@@ -1,0 +1,363 @@
+.pet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  pointer-events: none;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.pet-layer.is-touring {
+  z-index: 1000000001;
+}
+
+.pet-layer.is-hidden {
+  display: none;
+}
+
+#petRoot[popover] {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  pointer-events: none;
+}
+
+#petRoot::backdrop {
+  display: none;
+}
+
+#petRoot[popover]:not(:popover-open) {
+  display: block;
+}
+
+.pet-orb {
+  position: relative;
+  display: block;
+  border-radius: 50%;
+  line-height: 0;
+}
+
+.pet-orb-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.pet-orb-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.pet-orb-eye {
+  position: absolute;
+  border-radius: 999px;
+}
+
+.pet-dock {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 96px;
+  height: 96px;
+  pointer-events: none;
+  will-change: transform;
+  transition:
+    transform 220ms ease-out,
+    right 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    bottom 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pet-layer.is-touring .pet-dock {
+  transition:
+    left 420ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    top 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* will-change: transform tornaria o dock o containing block do balão fixed.
+   No tour/pergunta o leash está desligado, então liberamos a propriedade. */
+.pet-layer.is-touring .pet-dock,
+.pet-dock.is-centered {
+  will-change: auto;
+}
+
+.pet-dock.is-centered {
+  left: calc(50% - 48px);
+  top: calc(50% - 48px);
+  right: auto;
+  bottom: auto;
+}
+
+.pet-pet {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 160ms ease-out, filter 200ms ease-out;
+  filter: drop-shadow(0 10px 22px rgba(11, 17, 24, 0.32));
+}
+
+.pet-pet:hover {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 14px 26px rgba(11, 17, 24, 0.4));
+}
+
+.pet-pet:focus-visible {
+  outline: 2px solid #7fb2f0;
+  outline-offset: 4px;
+}
+
+.pet-pet:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.pet-bubble {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  width: max-content;
+  max-width: 380px;
+  padding: 12px 14px;
+  border: 1px solid #d8e2ec;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #0b1118;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+  box-shadow: 0 10px 30px rgba(11, 17, 24, 0.16);
+  pointer-events: none;
+  visibility: hidden;
+  animation: pet-bubble-in 180ms ease-out;
+}
+
+.pet-bubble[data-ready='true'] {
+  visibility: visible;
+}
+
+.pet-bubble:empty {
+  display: none;
+}
+
+.pet-bubble.has-actions {
+  width: min(380px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  pointer-events: auto;
+}
+
+.pet-bubble::after {
+  content: '';
+  position: absolute;
+  right: 34px;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: #ffffff;
+  border-right: 1px solid #d8e2ec;
+  border-bottom: 1px solid #d8e2ec;
+  transform: rotate(45deg);
+}
+
+.pet-dock.is-centered .pet-bubble:not([data-placement]) {
+  left: 50%;
+  right: auto;
+  translate: -50% 0;
+}
+
+.pet-dock.is-centered .pet-bubble:not([data-placement])::after {
+  right: auto;
+  left: 50%;
+  margin-left: -6px;
+}
+
+.pet-bubble[data-placement] {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  translate: none;
+  overflow-wrap: anywhere;
+}
+
+.pet-bubble[data-placement]::after {
+  right: auto;
+  left: var(--pet-tail-x, 34px);
+}
+
+.pet-bubble[data-placement='bottom']::after {
+  top: -7px;
+  bottom: auto;
+  border: 0;
+  border-left: 1px solid #d8e2ec;
+  border-top: 1px solid #d8e2ec;
+}
+
+.pet-bubble[data-placement='side']::after {
+  display: none;
+}
+
+.pet-bubble-kicker {
+  display: block;
+  margin-bottom: 3px;
+  color: #1351b4;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.pet-bubble-title {
+  display: block;
+  color: #0b1118;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.pet-bubble-text {
+  margin: 6px 0 0;
+  color: #0b1118;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.pet-bubble-note {
+  margin: 6px 0 0;
+  color: #4a5a6a;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.pet-bubble-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.pet-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
+}
+
+.pet-btn:focus-visible {
+  outline: 2px solid #7fb2f0;
+  outline-offset: 2px;
+}
+
+.pet-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pet-btn-primary {
+  border: 1px solid #1351b4;
+  background: #1351b4;
+  color: #ffffff;
+}
+
+.pet-btn-primary:hover:not(:disabled) {
+  background: #1a63c9;
+  border-color: #1a63c9;
+}
+
+.pet-btn-secondary {
+  border: 1px solid #c9d6e3;
+  background: #ffffff;
+  color: #0b1118;
+}
+
+.pet-btn-secondary:hover:not(:disabled) {
+  border-color: #7fb2f0;
+}
+
+.pet-btn-ghost {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #4a5a6a;
+}
+
+.pet-btn-ghost:hover:not(:disabled) {
+  color: #0b1118;
+}
+
+.pet-tour-hidden {
+  display: none !important;
+}
+
+/* O driver.css aplica `pointer-events: none` em todo elemento fora da lista
+   dele — inclusive botões do balão. Esta regra escopada devolve o clique.
+   O `!important` é necessário para vencer a folha de terceiro. */
+.driver-active .pet-pet,
+.driver-active .pet-bubble,
+.driver-active .pet-bubble * {
+  pointer-events: auto !important;
+}
+
+@keyframes pet-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 520px) {
+  .pet-bubble.has-actions {
+    width: calc(100vw - 32px);
+    max-width: calc(100vw - 32px);
+  }
+
+  .pet-dock {
+    right: 16px;
+    bottom: 80px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-layer.is-touring .pet-dock,
+  .pet-dock,
+  .pet-pet,
+  .pet-bubble,
+  .pet-btn {
+    transition: none;
+    animation: none;
+  }
+
+  .pet-pet:hover,
+  .pet-pet:active {
+    transform: none;
+  }
+}

@@ -149,6 +149,7 @@ function showApp(): void {
   errorBox.style.display = 'none';
   siteHeader.style.display = 'flex';
   appLayout.style.display = 'grid';
+  void import('./pet/mount-pet').then((m) => m.mountPet()).catch(() => undefined);
 }
 
 function showError(message: string): void {
@@ -393,6 +394,7 @@ async function loadMicrofrontends(session?: Session): Promise<void> {
     const button = document.createElement('button');
     button.className = 'sidebar-btn';
     button.title = entry.tag;
+    button.dataset.navTag = entry.tag;
     button.innerHTML = `<span class="nav-icon">${iconFor(entry.tag)}</span><span></span>`;
     (button.lastElementChild as HTMLSpanElement).textContent = entry.title;
     button.addEventListener('click', () => void selectMicrofrontend(entry.tag));
