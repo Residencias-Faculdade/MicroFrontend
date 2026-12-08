@@ -6,7 +6,7 @@
  * editável. O tema (claro/escuro) é aplicado em tempo de renderização.
  */
 
-export const MERMAID_DIAGRAMS: Record<string, string> = {
+const DIAGRAMS = {
   // O problema: um artefato para todos os setores.
   acoplamento: `flowchart LR
   D["Um único deploy<br/>para todos os setores"] --> A["Arrecadação"]
@@ -73,6 +73,66 @@ export const MERMAID_DIAGRAMS: Record<string, string> = {
   A2["ADR 002<br/>push do cluster + DTO de 4 campos"] -.-> R2["Rejeitado<br/>polling contínuo"]
   A3["ADR 003<br/>sandbox fora do build"] -.-> R3["Rejeitado<br/>comportamento condicional"]`,
 };
+
+export const MERMAID_DIAGRAMS: Record<string, string> = DIAGRAMS;
+
+type DiagramId = keyof typeof DIAGRAMS;
+
+type MermaidPresetMeta = { title: string; summary: string };
+
+const PRESET_META: Record<DiagramId, MermaidPresetMeta> = {
+  acoplamento: {
+    title: 'Um deploy para todos',
+    summary: 'O problema: um artefato compartilhado entre setores.',
+  },
+  topologia: {
+    title: 'Topologia da plataforma',
+    summary: 'APIcenter + cinco domínios, cada um com BFF e storage.',
+  },
+  integracao: {
+    title: 'Anatomia do micro frontend',
+    summary: 'Do ng build ao Custom Element no navegador.',
+  },
+  seguranca: {
+    title: 'Segurança e identidade',
+    summary: 'PKCE, JWT com papéis e token no BFF.',
+  },
+  pipeline: {
+    title: 'Pipeline de CI/CD',
+    summary: 'Quatro estágios, com smoke do Nginx no verify.',
+  },
+  kubernetes: {
+    title: 'Operação no cluster',
+    summary: 'Seis deployments, readiness/liveness e NodePort.',
+  },
+  ingestao: {
+    title: 'Ingestão do Gateway',
+    summary: 'Watch do cluster por DTO de quatro campos.',
+  },
+  adr: {
+    title: 'Decisões rejeitadas',
+    summary: 'As alternativas descartadas nos ADRs 001 a 003.',
+  },
+};
+
+const PRESET_ORDER: DiagramId[] = [
+  'acoplamento',
+  'topologia',
+  'integracao',
+  'seguranca',
+  'pipeline',
+  'kubernetes',
+  'ingestao',
+  'adr',
+];
+
+export type MermaidPreset = { id: string; title: string; summary: string };
+
+export const MERMAID_PRESETS: MermaidPreset[] = PRESET_ORDER.map((id) => ({
+  id,
+  title: PRESET_META[id].title,
+  summary: PRESET_META[id].summary,
+}));
 
 const ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -177,6 +237,21 @@ export async function renderMermaidDiagrams(
       fallback.textContent = `Não foi possível desenhar este diagrama (${message}). O código Mermaid está disponível abaixo.`;
       node.replaceChildren(fallback);
     }
+  }
+}
+
+/** Renderiza um diagrama isolado e devolve o SVG (tema claro/escuro). */
+export async function renderMermaidSvg(id: string, dark: boolean): Promise<string> {
+  const code = MERMAID_DIAGRAMS[id];
+  if (!code) return '';
+  try {
+    const mermaid = await loadMermaid();
+    mermaid.initialize({ ...DIAGRAM_CONFIG, themeVariables: dark ? DARK_VARS : LIGHT_VARS });
+    renderSeq += 1;
+    const { svg } = await mermaid.render(`svg-once-${id}-${renderSeq}`, code);
+    return svg;
+  } catch {
+    return '';
   }
 }
 

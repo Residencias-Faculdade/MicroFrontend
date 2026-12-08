@@ -18,8 +18,8 @@ export function currentProjectTag(): string | null {
 
 export function projectTitle(tag: string): string {
   const button = document.querySelector<HTMLElement>(`.sidebar-btn[data-nav-tag="${tag}"]`);
-  const text = button?.textContent?.trim();
-  return text && text.length > 0 ? text : (FALLBACK_TITLES[tag] ?? tag);
+  const title = button?.title?.trim();
+  return title && title.length > 0 ? title : (FALLBACK_TITLES[tag] ?? tag);
 }
 
 function isProjectReady(tag: string): boolean {

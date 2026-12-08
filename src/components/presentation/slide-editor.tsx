@@ -25,6 +25,7 @@ import {
   type SlideDraft,
 } from '@/components/presentation/editor-capture';
 import type { PaperCurlItem } from '@/components/ui/paper-curl-carousel';
+import { MERMAID_DIAGRAMS, MERMAID_PRESETS, type MermaidPreset } from '@/views/docs/diagrams';
 
 const SlideCanvas = lazy(() => import('@/components/presentation/slide-canvas'));
 
@@ -110,6 +111,8 @@ export default function SlideEditor({ onClose, onSave, initial, editing = false 
   const [error, setError] = useState<string | null>(null);
   const [scale, setScale] = useState(0.4);
   const [canvas, setCanvas] = useState<{ svg: string; title?: string } | null>(null);
+  const [mermaidPicker, setMermaidPicker] = useState(false);
+  const [mermaidPreviews, setMermaidPreviews] = useState<Record<string, string>>({});
 
   const previewRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
@@ -128,14 +131,17 @@ export default function SlideEditor({ onClose, onSave, initial, editing = false 
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !saving && !canvas) {
-        event.stopPropagation();
-        onClose();
+      if (event.key !== 'Escape' || saving || canvas) return;
+      event.stopPropagation();
+      if (mermaidPicker) {
+        setMermaidPicker(false);
+        return;
       }
+      onClose();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [onClose, saving, canvas]);
+  }, [onClose, saving, canvas, mermaidPicker]);
 
   useEffect(() => () => dragCleanup.current?.(), []);
 
@@ -161,6 +167,51 @@ export default function SlideEditor({ onClose, onSave, initial, editing = false 
   };
 
   const removeBlock = (id: string): void => setBlocks((current) => current.filter((b) => b.id !== id));
+
+  const scrollToBlock = (id: string): void => {
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector(`.se-block[data-block-id="${id}"]`);
+      if (el instanceof HTMLElement) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  };
+
+  const addMermaidPreset = (preset: MermaidPreset): void => {
+    const id = nextId();
+    const code = MERMAID_DIAGRAMS[preset.id] ?? '';
+    const svg = mermaidPreviews[preset.id] ?? '';
+    setBlocks((current) => [...current, { id, kind: 'mermaid', code, svg }]);
+    setMermaidPicker(false);
+    scrollToBlock(id);
+  };
+
+  // Draw every preset once when the palette opens; a failure only leaves the
+  // card without a thumbnail and it stays clickable.
+  useEffect(() => {
+    if (!mermaidPicker) return;
+    let cancelled = false;
+    const draw = async (): Promise<void> => {
+      try {
+        const mermaid = await loadMermaid();
+        for (const preset of MERMAID_PRESETS) {
+          if (cancelled) return;
+          try {
+            const code = MERMAID_DIAGRAMS[preset.id] ?? '';
+            const { svg } = await mermaid.render(`mmd-preview-${preset.id}-${mermaidSeq++}`, code);
+            if (cancelled) return;
+            setMermaidPreviews((current) => ({ ...current, [preset.id]: svg }));
+          } catch {
+            // one broken preset must not break the rest of the palette
+          }
+        }
+      } catch {
+        // Mermaid failed to load; cards stay clickable without thumbnails
+      }
+    };
+    void draw();
+    return () => {
+      cancelled = true;
+    };
+  }, [mermaidPicker]);
 
   const setCardPosition = useCallback((id: string, x: number, y: number): void => {
     setBlocks((current) =>
@@ -403,7 +454,7 @@ export default function SlideEditor({ onClose, onSave, initial, editing = false 
   };
 
   const renderBlock = (block: SlideBlock, index: number) => (
-    <div className="se-block" key={block.id}>
+    <div className="se-block" key={block.id} data-block-id={block.id}>
       <div className="se-block-head">
         <span className="se-block-kind">
           {block.kind === 'text'
@@ -520,6 +571,24 @@ export default function SlideEditor({ onClose, onSave, initial, editing = false 
 
       {block.kind === 'mermaid' ? (
         <div className="se-fields">
+          <label className="se-field se-mm-load">
+            <span>Carregar arquitetura</span>
+            <select
+              value=""
+              onChange={(e) => {
+                const presetId = e.currentTarget.value;
+                if (!presetId) return;
+                const code = MERMAID_DIAGRAMS[presetId] ?? '';
+                if (!code) return;
+                patchBlock(block.id, { code, svg: '' } as Partial<SlideBlock>);
+              }}
+            >
+              <option value="">— escolher —</option>
+              {MERMAID_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>{preset.title}</option>
+              ))}
+            </select>
+          </label>
           <textarea
             className="se-textarea se-code"
             rows={6}
@@ -568,9 +637,64 @@ export default function SlideEditor({ onClose, onSave, initial, editing = false 
               <button type="button" onClick={() => addBlock('text')}>+ Texto</button>
               <button type="button" onClick={() => addBlock('image')}>+ Imagem</button>
               <button type="button" onClick={() => addBlock('video')}>+ Vídeo</button>
-              <button type="button" onClick={() => addBlock('mermaid')}>+ Mermaid</button>
+              <button
+                type="button"
+                onClick={() => setMermaidPicker((open) => !open)}
+                aria-expanded={mermaidPicker}
+                aria-controls="se-mm-picker"
+              >
+                + Mermaid
+              </button>
               <button type="button" onClick={() => addBlock('background')}>+ Fundo</button>
             </div>
+
+            {mermaidPicker ? (
+              <div className="se-mm-picker" id="se-mm-picker">
+                <div className="se-mm-head">
+                  <span className="se-mm-title">Arquiteturas prontas</span>
+                  <div className="se-mm-head-actions">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addBlock('mermaid');
+                        setMermaidPicker(false);
+                      }}
+                    >
+                      Em branco
+                    </button>
+                    <button type="button" onClick={() => setMermaidPicker(false)}>Fechar</button>
+                  </div>
+                </div>
+                <div className="se-mm-grid">
+                  {MERMAID_PRESETS.map((preset) => {
+                    const preview = mermaidPreviews[preset.id];
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className="se-mm-card"
+                        onClick={() => addMermaidPreset(preset)}
+                        aria-label={`Adicionar arquitetura ${preset.title}`}
+                      >
+                        {preview ? (
+                          <span
+                            className="se-mm-thumb"
+                            aria-hidden="true"
+                            dangerouslySetInnerHTML={{ __html: preview }}
+                          />
+                        ) : (
+                          <span className="se-mm-thumb" aria-hidden="true" />
+                        )}
+                        <span className="se-mm-text">
+                          <strong>{preset.title}</strong>
+                          <span>{preset.summary}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
 
             <div className="se-blocks">
               {blocks.length === 0 ? <p className="se-empty">Nenhum bloco ainda. Use os botões acima.</p> : blocks.map(renderBlock)}

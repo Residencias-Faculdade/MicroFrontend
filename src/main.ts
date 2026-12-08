@@ -130,6 +130,15 @@ let docsHandle: DocsHandle | null = null;
 let keycloakIdentity: { name: string; email: string } | null = null;
 let keycloakIsAdmin = false;
 
+/** Rótulos curtos usados na downbar do mobile. O title mantém o nome completo. */
+const NAV_SHORT: Record<string, string> = {
+  'member-manager': 'Members',
+  'mfe-project-list': 'Projetos',
+  'mfe-crud-tags': 'Tags',
+  'apicenter-gateway-list': 'Gateway',
+  'posts-crud': 'Posts',
+};
+
 const keycloak = new Keycloak({
   url: import.meta.env.VITE_KEYCLOAK_URL ?? 'http://localhost:8080',
   realm: import.meta.env.VITE_KEYCLOAK_REALM ?? 'atividadengx',
@@ -294,7 +303,7 @@ function addDocsButton(): void {
   button.className = 'sidebar-btn';
   button.title = 'documentacao';
   button.dataset.docs = 'true';
-  button.innerHTML = `<span class="nav-icon">${ICONS.book}</span><span>Documentação</span>`;
+  button.innerHTML = `<span class="nav-icon">${ICONS.book}</span><span class="nav-label-full">Documentação</span><span class="nav-label-short">Docs</span>`;
   button.addEventListener('click', openDocs);
   sidebarNav.appendChild(button);
 }
@@ -339,11 +348,21 @@ function openDocs(): void {
 function addAdminButton(identity: { name: string; email: string }): void {
   const button = document.createElement('button');
   button.className = 'sidebar-btn';
-  button.title = 'admin-users';
+  button.title = 'Administração de usuários';
   button.dataset.admin = 'true';
-  button.innerHTML = `<span class="nav-icon">${ICONS.shield}</span><span>Administração</span>`;
+  button.innerHTML = `<span class="nav-icon">${ICONS.shield}</span><span class="nav-label-full">Administração</span><span class="nav-label-short">Admin</span>`;
   button.addEventListener('click', () => openAdmin(identity));
   sidebarNav.appendChild(button);
+
+  // No mobile o atalho vive no modal do avatar.
+  const profileAdminBtn = document.getElementById('adminBtnProfile') as HTMLButtonElement | null;
+  if (profileAdminBtn) {
+    profileAdminBtn.style.display = 'block';
+    profileAdminBtn.addEventListener('click', () => {
+      closeProfile();
+      openAdmin(identity);
+    });
+  }
 }
 
 function openAdmin(identity: { name: string; email: string }): void {
@@ -393,10 +412,14 @@ async function loadMicrofrontends(session?: Session): Promise<void> {
   for (const entry of microfrontends) {
     const button = document.createElement('button');
     button.className = 'sidebar-btn';
-    button.title = entry.tag;
+    button.title = entry.title;
     button.dataset.navTag = entry.tag;
-    button.innerHTML = `<span class="nav-icon">${iconFor(entry.tag)}</span><span></span>`;
-    (button.lastElementChild as HTMLSpanElement).textContent = entry.title;
+    const shortLabel = NAV_SHORT[entry.tag] ?? entry.title.split(' ')[0] ?? entry.title;
+    button.innerHTML = `<span class="nav-icon">${iconFor(entry.tag)}</span><span class="nav-label-full"></span><span class="nav-label-short"></span>`;
+    const fullLabelEl = button.querySelector('.nav-label-full') as HTMLSpanElement;
+    const shortLabelEl = button.querySelector('.nav-label-short') as HTMLSpanElement;
+    fullLabelEl.textContent = entry.title;
+    shortLabelEl.textContent = shortLabel;
     button.addEventListener('click', () => void selectMicrofrontend(entry.tag));
     sidebarNav.appendChild(button);
 
@@ -485,7 +508,7 @@ async function selectMicrofrontend(tag: string): Promise<void> {
   container.style.display = '';
 
   document.querySelectorAll<HTMLButtonElement>('.sidebar-btn').forEach((button) => {
-    button.classList.toggle('active', button.title === tag);
+    button.classList.toggle('active', button.dataset.navTag === tag);
   });
 
   document.querySelectorAll<HTMLDivElement>('.microfrontend-wrapper').forEach((wrapper) => {

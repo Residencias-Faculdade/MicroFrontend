@@ -2886,6 +2886,126 @@ body.docs-locked {
   background: #12222e;
 }
 
+/* Paleta de arquiteturas prontas no editor de slide. */
+.se-mm-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #1F3A4D;
+  border-radius: 10px;
+  background: #0A141C;
+}
+
+.se-mm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.se-mm-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8FA6B8;
+}
+
+.se-mm-head-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.se-mm-head-actions button {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid #1F3A4D;
+  border-radius: 7px;
+  background: #0E1A24;
+  color: #E6EEF7;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.se-mm-head-actions button:hover {
+  background: #12222e;
+  border-color: #7FB2F0;
+}
+
+.se-mm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.se-mm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #1F3A4D;
+  border-radius: 10px;
+  background: #0E1A24;
+  color: #E6EEF7;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.se-mm-card:hover {
+  border-color: #7FB2F0;
+}
+
+.se-mm-card:focus-visible {
+  outline: 2px solid #7FB2F0;
+  outline-offset: 2px;
+}
+
+.se-mm-thumb {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  overflow: hidden;
+  padding: 8px;
+  border-radius: 8px;
+  background: #F7FAFE;
+}
+
+.se-mm-thumb:empty {
+  background: #12222e;
+}
+
+.se-mm-thumb svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 120px;
+}
+
+.se-mm-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.se-mm-text strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.se-mm-text > span {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #8FA6B8;
+}
+
+.se-mm-load {
+  max-width: 320px;
+}
+
 .se-blocks {
   display: flex;
   flex-direction: column;
@@ -4613,6 +4733,7 @@ html[data-docs-theme="dark"] .concept-error {
 /* --- Diagramas Mermaid: desenho + código copiável ------------------------- */
 
 .mermaid-figure {
+  position: relative;
   margin: 18px 0;
   padding: 0;
 }
