@@ -6,6 +6,7 @@ import {
   type RemoteCommand,
   type RemoteSnapshot,
   type RemoteStatus,
+  type RemoteNetwork,
 } from './slide-remote';
 import './remote-control.css';
 
@@ -47,7 +48,13 @@ const ICON_CANVAS = (
  * Página aberta no celular pelo QR (`?remote=<código>`). É só um controle:
  * não monta a apresentação nem carrega a documentação.
  */
-export default function RemoteControl({ code }: { code: string }) {
+export default function RemoteControl({
+  code,
+  network = 'local',
+}: {
+  code: string;
+  network?: RemoteNetwork;
+}) {
   const [status, setStatus] = useState<RemoteStatus>('connecting');
   const [snapshot, setSnapshot] = useState<RemoteSnapshot | null>(null);
   const [canvasData, setCanvasData] = useState<RemoteCanvasPayload | null>(null);
@@ -67,6 +74,7 @@ export default function RemoteControl({ code }: { code: string }) {
       (payload) => {
         if (alive) setCanvasData(payload);
       },
+      network,
     )
       .then((handle) => {
         if (alive) handleRef.current = handle;
@@ -80,7 +88,7 @@ export default function RemoteControl({ code }: { code: string }) {
       handleRef.current?.leave();
       handleRef.current = null;
     };
-  }, [code]);
+  }, [code, network]);
 
   const send = useCallback((command: RemoteCommand) => {
     handleRef.current?.send(command);

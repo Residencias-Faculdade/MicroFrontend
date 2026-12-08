@@ -592,20 +592,21 @@ async function startLocalApp(session: Session): Promise<void> {
 }
 
 /** O celular abre a página de controle por QR: não passa pela autenticação. */
-function mountSlideRemote(code: string): void {
+function mountSlideRemote(code: string, network: 'local' | 'relay'): void {
   const container = document.createElement('div');
   container.id = 'slideRemoteRoot';
   document.body.appendChild(container);
   loadingEl.style.display = 'none';
   void import('./components/presentation/mount-remote').then(({ mountRemotePage }) => {
-    mountRemotePage(code, container);
+    mountRemotePage(code, container, network);
   });
 }
 
 async function bootstrap(): Promise<void> {
-  const remoteCode = new URLSearchParams(window.location.search).get('remote');
+  const params = new URLSearchParams(window.location.search);
+  const remoteCode = params.get('remote');
   if (remoteCode) {
-    mountSlideRemote(remoteCode);
+    mountSlideRemote(remoteCode, params.get('net') === 'relay' ? 'relay' : 'local');
     return;
   }
 

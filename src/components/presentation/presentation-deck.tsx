@@ -11,6 +11,7 @@ import {
   type HostHandle,
   type RemoteCanvasPayload,
   type RemoteCommand,
+  type RemoteNetwork,
   type RemoteSnapshot,
   type RemoteView,
 } from '@/components/presentation/slide-remote';
@@ -147,6 +148,7 @@ export default function PresentationDeck({
   const [remotePeers, setRemotePeers] = useState(0);
   const [remoteError, setRemoteError] = useState<string | null>(null);
   const [remoteHint, setRemoteHint] = useState<string | null>(null);
+  const [remoteNet, setRemoteNet] = useState<RemoteNetwork>('local');
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const seeded = useRef(deckCache.length > 0);
@@ -337,45 +339,66 @@ export default function PresentationDeck({
     };
   }, []);
 
-  const openRemote = useCallback(async (): Promise<void> => {
+  const startRemote = useCallback(
+    async (network: RemoteNetwork): Promise<void> => {
+      setRemoteNet(network);
+      const code = createRoomCode();
+      setRemoteCode(code);
+      setRemoteQr('');
+      setRemotePeers(0);
+      setRemoteError(null);
+      setRemoteOpen(true);
+      try {
+        const { renderSVG } = await import('uqr');
+        setRemoteQr(renderSVG(remoteUrl(code, network), { ecc: 'M', border: 2, pixelSize: 8 }));
+      } catch {
+        /* Sem QR o código curto ainda permite digitar a URL no celular. */
+      }
+      try {
+        remoteHost.current = await startHost(
+          code,
+          (command) => remoteCommand.current(command),
+          setRemotePeers,
+          () => remoteCanvas.current(),
+          (view) => remoteView.current(view),
+          network,
+        );
+        remoteHost.current.update({
+          index,
+          total,
+          auto: prefs.auto,
+          video: !!currentItem?.video,
+          videoOpen: playerOpen,
+          canvas: (currentItem?.diagrams?.length ?? 0) > 0,
+          canvasOpen: canvasOpen && (currentItem?.diagrams?.length ?? 0) > 0,
+        });
+      } catch {
+        setRemoteError('Não foi possível iniciar o controle. Verifique a conexão.');
+      }
+    },
+    [index, total, prefs.auto, currentItem, playerOpen, canvasOpen],
+  );
+
+  const openRemote = useCallback((): void => {
     // Já existe uma sala (o modal foi fechado sem desconectar): só reabre.
     if (remoteHost.current) {
       setRemoteOpen(true);
       return;
     }
-    const code = createRoomCode();
-    setRemoteCode(code);
-    setRemoteQr('');
-    setRemotePeers(0);
-    setRemoteError(null);
-    setRemoteOpen(true);
-    try {
-      const { renderSVG } = await import('uqr');
-      setRemoteQr(renderSVG(remoteUrl(code), { ecc: 'M', border: 2, pixelSize: 8 }));
-    } catch {
-      /* Sem QR o código curto ainda permite digitar a URL no celular. */
-    }
-    try {
-      remoteHost.current = await startHost(
-        code,
-        (command) => remoteCommand.current(command),
-        setRemotePeers,
-        () => remoteCanvas.current(),
-        (view) => remoteView.current(view),
-      );
-      remoteHost.current.update({
-        index,
-        total,
-        auto: prefs.auto,
-        video: !!currentItem?.video,
-        videoOpen: playerOpen,
-        canvas: (currentItem?.diagrams?.length ?? 0) > 0,
-        canvasOpen: canvasOpen && (currentItem?.diagrams?.length ?? 0) > 0,
-      });
-    } catch {
-      setRemoteError('Não foi possível iniciar o controle. Verifique a conexão.');
-    }
-  }, [index, total, prefs.auto, currentItem, playerOpen, canvasOpen]);
+    void startRemote(remoteNet);
+  }, [remoteNet, startRemote]);
+
+  /** Troca entre mesma rede e redes diferentes; a sala é recriada com outro código. */
+  const switchRemoteNetwork = useCallback(
+    (next: RemoteNetwork): void => {
+      if (next === remoteNet) return;
+      remoteHost.current?.leave();
+      remoteHost.current = null;
+      setRemotePeers(0);
+      void startRemote(next);
+    },
+    [remoteNet, startRemote],
+  );
 
   // Fechar o modal apenas esconde o QR; o celular continua conectado e pode
   // seguir controlando. A sala só é encerrada quando a apresentação fecha.
@@ -841,6 +864,31 @@ export default function PresentationDeck({
             <p className="presentation-remote-desc">
               Aponte a câmera do celular para o QR. Não precisa instalar nada.
             </p>
+            <div className="presentation-remote-nets" role="group" aria-label="Onde está o celular">
+              <button
+                type="button"
+                className={'presentation-remote-net' + (remoteNet === 'local' ? ' is-on' : '')}
+                onClick={() => switchRemoteNetwork('local')}
+                aria-pressed={remoteNet === 'local'}
+              >
+                <strong>Mesma rede</strong>
+                <span>Celular e PC no mesmo Wi-Fi · mais rápido</span>
+              </button>
+              <button
+                type="button"
+                className={'presentation-remote-net' + (remoteNet === 'relay' ? ' is-on' : '')}
+                onClick={() => switchRemoteNetwork('relay')}
+                aria-pressed={remoteNet === 'relay'}
+              >
+                <strong>Redes diferentes</strong>
+                <span>Celular no 4G ou em outro Wi-Fi · via internet</span>
+              </button>
+            </div>
+            {remoteNet === 'relay' ? (
+              <p className="presentation-remote-net-note">
+                Passa por um relay na internet, cifrado de ponta a ponta. Pode ficar um pouco mais lento.
+              </p>
+            ) : null}
             <div className="presentation-remote-qr">
               {remoteQr ? (
                 <div dangerouslySetInnerHTML={{ __html: remoteQr }} />

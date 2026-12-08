@@ -20,14 +20,19 @@ function ScaleBadge() {
  */
 function AutoFit() {
   const { fitToView } = useControls();
+  // A função de controle pode mudar de identidade a cada render do quadro. Se o
+  // efeito dependesse dela, um zoom/arrasto do usuário reagendaria o ajuste e o
+  // enquadramento sobrescreveria o gesto. Rodamos só uma vez por montagem.
+  const fitRef = useRef(fitToView);
+  fitRef.current = fitToView;
   useEffect(() => {
-    const first = window.setTimeout(() => void fitToView(), 50);
-    const settle = window.setTimeout(() => void fitToView(), 320);
+    const first = window.setTimeout(() => void fitRef.current(), 50);
+    const settle = window.setTimeout(() => void fitRef.current(), 320);
     return () => {
       window.clearTimeout(first);
       window.clearTimeout(settle);
     };
-  }, [fitToView]);
+  }, []);
   return null;
 }
 
