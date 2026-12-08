@@ -69,8 +69,9 @@
   top: 0;
   right: auto;
   bottom: auto;
-  width: 96px;
-  height: 96px;
+  --pet-size: 96px;
+  width: var(--pet-size);
+  height: var(--pet-size);
   pointer-events: none;
   transform: translate3d(0, 0, 0);
   transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -84,8 +85,8 @@
 .pet-pet {
   display: grid;
   place-items: center;
-  width: 96px;
-  height: 96px;
+  width: var(--pet-size);
+  height: var(--pet-size);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -303,6 +304,27 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (max-width: 700px) {
+  .pet-dock {
+    --pet-size: 48px;
+  }
+
+  /* O balão nunca ultrapassa a lateral do celular. */
+  .pet-bubble {
+    max-width: calc(100vw - 24px);
+    font-size: 13px;
+  }
+
+  .pet-bubble.has-actions {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+  }
+
+  .pet-bubble-actions .pet-btn {
+    height: 32px;
   }
 }
 

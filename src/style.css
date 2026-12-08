@@ -160,6 +160,10 @@ body {
 .sidebar-btn:hover {
   background: #eef2f7;
 }
+/* Rótulo curto só aparece na downbar do mobile. */
+.nav-label-short {
+  display: none;
+}
 .sidebar-btn.active {
   background: #111827;
   color: #fff;
@@ -399,25 +403,94 @@ body {
   white-space: nowrap;
 }
 
-/* Mobile: sidebar vira topo */
+/* Mobile: sidebar vira downbar fixa com os atalhos dos domínios */
 @media (max-width: 700px) {
   .shell-layout {
     grid-template-columns: 1fr;
   }
   .sidebar {
-    position: static;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
     width: 100%;
     height: auto;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
+    min-height: 0;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-right: 0;
+    border-top: 1px solid var(--color-border);
+    background: #f8fafc;
+    z-index: 90;
+    overflow: visible;
+    transition: none;
   }
+  /* A barra não colapsa: `sidebar-collapsed` é ignorado no mobile. */
   .shell-layout.sidebar-collapsed .sidebar {
     width: 100%;
-    height: 0;
-    min-height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    border-bottom: none;
+    min-width: 0;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-right: 0;
+    border-top: 1px solid var(--color-border);
+    overflow: visible;
+  }
+  .sidebar .brand,
+  .sidebar .nav-group,
+  .sidebar .status,
+  .sidebar .sidebar-footer {
+    display: none;
+  }
+  .sidebar-nav {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .sidebar-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .sidebar-btn {
+    flex: 1 0 auto;
+    width: auto;
+    min-width: 56px;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 8px;
+    border-radius: 9px;
+    font-size: 0.66rem;
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .sidebar-btn > span:last-child,
+  .sidebar-btn .nav-label-full,
+  .sidebar-btn .nav-label-short {
+    max-width: 76px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sidebar-btn .nav-label-full {
+    display: none;
+  }
+  .sidebar-btn .nav-label-short {
+    display: inline;
+  }
+  .sidebar-btn .nav-icon {
+    justify-content: center;
+  }
+  .sidebar-btn[data-admin='true'] {
+    display: none;
+  }
+  /* A barra fixa cobre 56-64px; reserva espaço no fim do conteúdo. */
+  .microfrontends,
+  #adminView,
+  .shell-main .docs-view {
+    padding-bottom: 76px;
+  }
+  #sidebarToggle {
+    display: none;
   }
   .header-title {
     font-size: 0.95rem;
@@ -680,6 +753,14 @@ body {
 }
 .btn-primary:hover:not(:disabled) {
   background: #1e40af;
+}
+.btn-secondary {
+  background: #fff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+.btn-secondary:hover:not(:disabled) {
+  background: #f1f5f9;
 }
 .btn:disabled {
   opacity: 0.65;

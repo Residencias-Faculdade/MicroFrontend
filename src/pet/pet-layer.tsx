@@ -33,13 +33,48 @@ type Point = { x: number; y: number };
 type Placement = 'top' | 'bottom' | 'side';
 
 const DOCK_MARGIN = 24;
-const PET_SIZE = 96;
+const MOBILE_MAX = 700;
+const MOBILE_BAR_RESERVE = 76;
 const LEASH_LIMIT = 90;
+const LEASH_LIMIT_MOBILE = 32;
 const LEASH_RESET_MS = 1200;
 const BUBBLE_MAX = 380;
 const STEP_SETTLE_MS = 380;
 const SIDEBAR_PULL_MS = 500;
 const SIDEBAR_OPEN_MS = 450;
+
+function isMobileViewport(): boolean {
+  return window.innerWidth <= MOBILE_MAX;
+}
+
+function fallbackPetSize(): number {
+  return isMobileViewport() ? 48 : 96;
+}
+
+/** Lê env(safe-area-inset-bottom) com um probe descartável (cache por viewport). */
+let safeAreaCache: { key: string; value: number } | null = null;
+function safeAreaBottom(): number {
+  const key = `${window.innerWidth}x${window.innerHeight}`;
+  if (safeAreaCache?.key === key) return safeAreaCache.value;
+  const probe = document.createElement('div');
+  probe.style.cssText =
+    'position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none';
+  document.body.appendChild(probe);
+  const height = probe.getBoundingClientRect().height;
+  probe.remove();
+  const value = Number.isFinite(height) ? height : 0;
+  safeAreaCache = { key, value };
+  return value;
+}
+
+/** Altura ocupada pela downbar fixa + safe area. */
+function mobileBarOffset(): number {
+  return MOBILE_BAR_RESERVE + safeAreaBottom();
+}
+
+function bubbleMaxWidth(): number {
+  return isMobileViewport() ? Math.max(160, window.innerWidth - 24) : BUBBLE_MAX;
+}
 
 function bringPetToFront(): void {
   const root = document.getElementById('petRoot');
@@ -86,56 +121,53 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-function isNarrowViewport(): boolean {
-  return window.matchMedia('(max-width: 520px)').matches;
-}
-
-function restPosition(): Point {
-  const narrow = isNarrowViewport();
-  const right = narrow ? 16 : DOCK_MARGIN;
-  const bottom = narrow ? 80 : DOCK_MARGIN;
+function restPosition(size: number): Point {
+  const mobile = isMobileViewport();
+  const right = mobile ? 16 : DOCK_MARGIN;
+  const bottom = mobile ? mobileBarOffset() : DOCK_MARGIN;
   return {
-    x: Math.round(window.innerWidth - right - PET_SIZE),
-    y: Math.round(window.innerHeight - bottom - PET_SIZE),
+    x: Math.round(window.innerWidth - right - size),
+    y: Math.round(window.innerHeight - bottom - size),
   };
 }
 
-function centerPosition(): Point {
+function centerPosition(size: number): Point {
   return {
-    x: Math.round((window.innerWidth - PET_SIZE) / 2),
-    y: Math.round((window.innerHeight - PET_SIZE) / 2),
+    x: Math.round((window.innerWidth - size) / 2),
+    y: Math.round((window.innerHeight - size) / 2),
   };
 }
 
-function dockTargetPosition(target: Element | null): Point {
+function dockTargetPosition(target: Element | null, size: number): Point {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const margin = DOCK_MARGIN;
+  const barReserve = isMobileViewport() ? mobileBarOffset() : 0;
 
   let left: number;
   let top: number;
 
   if (!target) {
-    const center = centerPosition();
+    const center = centerPosition(size);
     return center;
   }
 
   const rect = target.getBoundingClientRect();
-  const middleTop = rect.top + rect.height / 2 - PET_SIZE / 2;
-  const middleLeft = rect.left + rect.width / 2 - PET_SIZE / 2;
+  const middleTop = rect.top + rect.height / 2 - size / 2;
+  const middleLeft = rect.left + rect.width / 2 - size / 2;
   const candidates = [
     { space: vw - rect.right, left: rect.right + margin, top: middleTop },
-    { space: rect.left, left: rect.left - margin - PET_SIZE, top: middleTop },
+    { space: rect.left, left: rect.left - margin - size, top: middleTop },
     { space: vh - rect.bottom, left: middleLeft, top: rect.bottom + margin },
-    { space: rect.top, left: middleLeft, top: rect.top - margin - PET_SIZE },
+    { space: rect.top, left: middleLeft, top: rect.top - margin - size },
   ];
   candidates.sort((a, b) => b.space - a.space);
   const best = candidates[0] ?? { left: middleLeft, top: middleTop };
   left = best.left;
   top = best.top;
 
-  left = clamp(left, margin, vw - margin - PET_SIZE);
-  top = clamp(top, margin, vh - margin - PET_SIZE);
+  left = clamp(left, margin, Math.max(margin, vw - margin - size));
+  top = clamp(top, margin, Math.max(margin, vh - margin - size - barReserve));
 
   return { x: Math.round(left), y: Math.round(top) };
 }
@@ -161,7 +193,7 @@ function positionBubble(
 
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const width = Math.min(BUBBLE_MAX, vw - BUBBLE_MARGIN * 2);
+  const width = Math.min(bubbleMaxWidth(), vw - BUBBLE_MARGIN * 2);
 
   bubble.style.position = 'fixed';
   bubble.style.right = 'auto';
@@ -288,6 +320,7 @@ export function PetLayer() {
   const [tourStep, setTourStep] = useState<TourStepState | null>(null);
   const [line, setLine] = useState('');
   const [project, setProject] = useState<PetProject | null>(null);
+  const [petPx, setPetPx] = useState<number>(fallbackPetSize);
 
   const dockRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -303,6 +336,26 @@ export function PetLayer() {
   const motionRef = useRef(false);
   const promptOpenRef = useRef(false);
   const modeRef = useRef({ centered: false, promptOpen: false, touring: false, hidden: false });
+
+  // Tamanho real medido no DOM; cai no fallback antes do primeiro layout.
+  const petSize = (): number => {
+    const measured = dockRef.current?.getBoundingClientRect().width;
+    if (measured && measured > 0) return measured;
+    return fallbackPetSize();
+  };
+
+  // Re-renderiza quando o breakpoint muda para o LiveOrb acompanhar o CSS.
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${MOBILE_MAX}px)`);
+    const sync = () => setPetPx(fallbackPetSize());
+    sync();
+    mq.addEventListener('change', sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      mq.removeEventListener('change', sync);
+      window.removeEventListener('resize', sync);
+    };
+  }, []);
 
   const resetLeash = () => {
     if (leashTimer.current) {
@@ -426,15 +479,17 @@ export function PetLayer() {
   }, [centered, promptOpen, touring, hidden]);
 
   useLayoutEffect(() => {
+    if (touring || promptOpen) return;
     const dock = dockRef.current;
     if (!dock) return;
     dock.style.transition = 'none';
-    moveDockTo(restPosition().x, restPosition().y);
+    const pos = restPosition(petSize());
+    moveDockTo(pos.x, pos.y);
     void dock.offsetWidth;
     dock.style.removeProperty('transition');
-    // Estado inicial: primeiro posicionamento sem transicao.
+    // Estado inicial e mudancas de breakpoint: reposiciona sem transicao.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [petPx]);
 
   // ---- Falas soltas ---------------------------------------------------------
   const clearLine = () => {
@@ -471,7 +526,9 @@ export function PetLayer() {
         return;
       }
 
-      const clampLeash = (value: number) => Math.max(-LEASH_LIMIT, Math.min(LEASH_LIMIT, value));
+      const leashLimit = petSize() <= 48 ? LEASH_LIMIT_MOBILE : LEASH_LIMIT;
+      const clampLeash = (value: number) =>
+        Math.max(-leashLimit, Math.min(leashLimit, value));
       const rect = dock.getBoundingClientRect();
       const anchorX = rect.left + rect.width / 2;
       const anchorY = rect.top + rect.height / 2;
@@ -586,7 +643,7 @@ export function PetLayer() {
     positionTimer.current = window.setTimeout(() => {
       positionTimer.current = undefined;
       const el = step.element ? document.querySelector(step.element) : null;
-      moveDockAndSettle(dockTargetPosition(el), false);
+      moveDockAndSettle(dockTargetPosition(el, petSize()), false);
     }, STEP_SETTLE_MS);
   };
 
@@ -599,7 +656,7 @@ export function PetLayer() {
       frame = window.requestAnimationFrame(() => {
         frame = 0;
         if (motionRef.current) return;
-        moveDockAndSettle(restPosition(), true);
+        moveDockAndSettle(restPosition(petSize()), true);
       });
     };
     window.addEventListener('resize', onResize);
@@ -622,7 +679,7 @@ export function PetLayer() {
         if (motionRef.current) return;
         const step = currentStep.current;
         const el = step?.element ? document.querySelector(step.element) : null;
-        moveDockAndSettle(dockTargetPosition(el), false);
+        moveDockAndSettle(dockTargetPosition(el, petSize()), false);
       });
     };
     window.addEventListener('resize', onViewportChange);
@@ -652,7 +709,7 @@ export function PetLayer() {
           motionRef.current = false;
           return;
         }
-        void settleDockTo(centerPosition(), false);
+        void settleDockTo(centerPosition(petSize()), false);
       });
     });
     return () => {
@@ -672,7 +729,7 @@ export function PetLayer() {
       frame = window.requestAnimationFrame(() => {
         frame = 0;
         if (motionRef.current) return;
-        moveDockAndSettle(centerPosition(), false);
+        moveDockAndSettle(centerPosition(petSize()), false);
       });
     };
     window.addEventListener('resize', onResize);
@@ -704,12 +761,14 @@ export function PetLayer() {
 
   // ---- Sidebar: puxa o menu antes do tour -----------------------------------
   const pullSidebar = async (): Promise<void> => {
+    // No mobile a downbar está sempre visível e #sidebarToggle está oculto.
+    if (window.matchMedia(`(max-width: ${MOBILE_MAX}px)`).matches) return;
     const app = document.getElementById('appLayout');
     if (!app || !app.classList.contains('sidebar-collapsed')) return;
     const toggle = document.getElementById('sidebarToggle');
     if (!toggle) return;
 
-    await settleDockTo(dockTargetPosition(toggle), false);
+    await settleDockTo(dockTargetPosition(toggle, petSize()), false);
     showLine(SIDEBAR_PULL_LINE);
     await delay(SIDEBAR_PULL_MS);
     toggle.click();
@@ -741,7 +800,7 @@ export function PetLayer() {
     } catch {
       void 0;
     }
-    moveDockAndSettle(restPosition(), true, () => {
+    moveDockAndSettle(restPosition(petSize()), true, () => {
       showLine(seen ? TOUR_REPEAT_LINE : TOUR_DONE_LINE, 6000);
     });
   };
@@ -758,7 +817,7 @@ export function PetLayer() {
     bringPetToFront();
 
     await nextPaint();
-    await settleDockTo(restPosition(), true);
+    await settleDockTo(restPosition(petSize()), true);
     await pullSidebar();
 
     const handle = await createTour(steps, {
@@ -801,13 +860,13 @@ export function PetLayer() {
     clearLine();
     setTouring(true);
     await nextPaint();
-    await settleDockTo(restPosition(), true);
+    await settleDockTo(restPosition(petSize()), true);
     await pullSidebar();
 
     const ready = await openProject(tag);
     if (!ready) {
       setTouring(false);
-      await settleDockTo(restPosition(), true);
+      await settleDockTo(restPosition(petSize()), true);
       showLine(PROJECT_UNAVAILABLE_LINE, 6000);
       return;
     }
@@ -835,7 +894,7 @@ export function PetLayer() {
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         if (promptOpenRef.current || modeRef.current.touring) return;
-        moveDockAndSettle(restPosition(), true);
+        moveDockAndSettle(restPosition(petSize()), true);
       });
     });
   };
@@ -947,7 +1006,7 @@ export function PetLayer() {
           onClick={openPrompt}
         >
           <LiveOrb
-            size={PET_SIZE}
+            size={petPx}
             variant="custom"
             color="#1351B4"
             eyeColor="#F7FBFF"
