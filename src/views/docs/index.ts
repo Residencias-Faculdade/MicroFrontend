@@ -16,7 +16,7 @@ import {
   loadConcept,
 } from './concepts';
 import { DOC_SECTIONS, INTRO_HTML, SLIDES } from './content';
-import { MERMAID_DIAGRAMS, renderMermaidDiagrams } from './diagrams';
+import { MERMAID_DIAGRAMS, renderMermaidDiagrams, renderMermaidSvg } from './diagrams';
 import { closeDocsCanvas, openDocsCanvas } from './docs-canvas';
 
 type DocsMode = 'doc' | 'slides';
@@ -294,7 +294,10 @@ export function createDocsView(root: HTMLElement): DocsHandle {
       }
     }
     // Os diagramas Mermaid têm paleta própria por tema; redesenha ao alternar.
-    void renderMermaidDiagrams(root, { dark });
+    // O botão do quadro depende do SVG, então só pode nascer depois do render.
+    void renderMermaidDiagrams(root, { dark })
+      .catch(() => undefined)
+      .then(() => enhanceDiagramCanvas());
   }
 
   function copyText(value: string): boolean {
@@ -361,23 +364,25 @@ export function createDocsView(root: HTMLElement): DocsHandle {
   function enhanceDiagramCanvas(scope: ParentNode = root): void {
     // Only the figures inside the documentation body; the offscreen slides use
     // their own markup and must not receive the button.
-    scope.querySelectorAll<HTMLElement>('figure.diagram').forEach((figure) => {
+    scope.querySelectorAll<HTMLElement>('figure.diagram, figure.mermaid-figure').forEach((figure) => {
       if (figure.querySelector('.dx-canvas-btn')) return;
-      const svg = figure.querySelector('svg');
-      if (!svg) return;
+      if (!figure.querySelector('svg')) return;
       const caption = figure.querySelector('figcaption')?.textContent?.trim() || 'Diagrama';
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'dx-canvas-btn';
       button.innerHTML = `${ICON_CANVAS}<span>Ver no quadro</span>`;
       button.setAttribute('aria-label', `Ver ${caption} no quadro`);
-      button.addEventListener('click', () => openDocsCanvas(svg as SVGSVGElement, caption));
+      // O SVG é substituído a cada troca de tema; busca a versão atual no clique.
+      button.addEventListener('click', () => {
+        const current = figure.querySelector('svg');
+        if (current) openDocsCanvas(current as SVGSVGElement, caption);
+      });
       figure.appendChild(button);
     });
   }
 
   enhanceCodeBlocks(root);
-  enhanceDiagramCanvas();
   applyTheme(theme, false);
 
   themeButton.addEventListener('click', () => {
@@ -425,6 +430,29 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     );
   }
 
+  async function attachDeckDiagrams(items: PaperCurlItem[]): Promise<void> {
+    if (items.length !== captureSheets.length) return;
+    const cache = new Map<string, string>();
+    for (let index = 0; index < captureSheets.length; index += 1) {
+      const sheet = captureSheets[index];
+      const item = items[index];
+      if (!sheet || !item) continue;
+      const ids = Array.from(sheet.querySelectorAll<HTMLElement>('[data-mermaid]'))
+        .map((node) => node.dataset.mermaid ?? '')
+        .filter((id) => id.length > 0);
+      const diagrams: NonNullable<PaperCurlItem['diagrams']> = [];
+      for (const id of ids) {
+        let svg = cache.get(id);
+        if (svg === undefined) {
+          svg = await renderMermaidSvg(id, false);
+          cache.set(id, svg);
+        }
+        if (svg) diagrams.push({ svg, title: sheet.dataset.slideTitle || undefined });
+      }
+      if (diagrams.length > 0) item.diagrams = diagrams;
+    }
+  }
+
   function startCapture(force = false): void {
     if (capturePromise) return;
     if (slideItems && !force) {
@@ -440,7 +468,9 @@ export function createDocsView(root: HTMLElement): DocsHandle {
         captureProgress = { done, total };
         renderDeck();
       }))
-      .then((items) => {
+      .then(async (items) => {
+        // O quadro abre o SVG vetorial (não o slide rasterizado), em tema claro.
+        await attachDeckDiagrams(items);
         slideItems = items;
         captureProgress = null;
         capturePromise = null;
@@ -649,8 +679,10 @@ export function createDocsView(root: HTMLElement): DocsHandle {
     try {
       body.innerHTML = await loadConcept(id);
       enhanceCodeBlocks(panel);
-      enhanceDiagramCanvas(panel);
       attachImageFallbacks(panel);
+      void renderMermaidDiagrams(panel, { dark: theme === 'dark' })
+        .catch(() => undefined)
+        .then(() => enhanceDiagramCanvas(panel));
       panel.classList.remove('is-loading');
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'falha desconhecida';

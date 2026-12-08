@@ -240,6 +240,21 @@ export async function renderMermaidDiagrams(
   }
 }
 
+/** Renderiza um diagrama isolado e devolve o SVG (tema claro/escuro). */
+export async function renderMermaidSvg(id: string, dark: boolean): Promise<string> {
+  const code = MERMAID_DIAGRAMS[id];
+  if (!code) return '';
+  try {
+    const mermaid = await loadMermaid();
+    mermaid.initialize({ ...DIAGRAM_CONFIG, themeVariables: dark ? DARK_VARS : LIGHT_VARS });
+    renderSeq += 1;
+    const { svg } = await mermaid.render(`svg-once-${id}-${renderSeq}`, code);
+    return svg;
+  } catch {
+    return '';
+  }
+}
+
 /** Bloco de arquitetura: desenho + legenda + código Mermaid copiável. */
 export function mermaidFigure(id: string, caption: string, dark = false): string {
   const code = MERMAID_DIAGRAMS[id] ?? '';
