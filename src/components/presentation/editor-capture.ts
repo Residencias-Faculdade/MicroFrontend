@@ -7,7 +7,23 @@ export type SlideCard = {
   title: string;
   hint: string;
   color: string;
+  /** Lado do cartão em px (é quadrado). Ausente = 520. */
+  size?: number;
+  /** Centro do cartão em % da folha. Ausente = cartão no fluxo do slide. */
+  x?: number;
+  y?: number;
 };
+
+/** Default side of the architecture card, in sheet pixels. */
+export const CARD_BASE_SIZE = 520;
+export const CARD_MIN_SIZE = 240;
+export const CARD_MAX_SIZE = 880;
+
+/** Clamped card side in px. */
+export function cardSide(card: SlideCard): number {
+  const size = card.size ?? CARD_BASE_SIZE;
+  return Math.min(CARD_MAX_SIZE, Math.max(CARD_MIN_SIZE, Math.round(size)));
+}
 
 export const DEFAULT_CARD: SlideCard = {
   enabled: true,
@@ -181,18 +197,25 @@ function textBlockHtml(block: Extract<SlideBlock, { kind: 'text' }>): string {
   return `<p style="${style}">${escapeHtml(block.text)}</p>`;
 }
 
-const CARD_ICON = `<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>`;
+const CARD_ICON = (size: number): string =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>`;
+
+const clampPercent = (value: number): number => Math.min(100, Math.max(0, value));
 
 /** Square cover that stands in for a large diagram/image on the sheet. */
-function cardBlockHtml(card: SlideCard): string {
+function cardBlockHtml(card: SlideCard, blockId: string): string {
   const merged: SlideCard = { ...DEFAULT_CARD, ...card };
+  const side = cardSide(merged);
+  const k = side / CARD_BASE_SIZE;
+  const px = (value: number): string => `${Math.round(value * k)}px`;
+  const positioned = typeof merged.x === 'number' && typeof merged.y === 'number';
   const style = [
-    'align-self:center',
+    positioned ? 'position:absolute' : 'align-self:center',
     'flex:0 0 auto',
     'box-sizing:border-box',
-    'width:520px',
-    'height:520px',
-    'border-radius:36px',
+    `width:${side}px`,
+    `height:${side}px`,
+    `border-radius:${px(36)}`,
     'background:' + merged.color,
     'color:#ffffff',
     'display:flex',
@@ -200,20 +223,29 @@ function cardBlockHtml(card: SlideCard): string {
     'align-items:center',
     'justify-content:center',
     'text-align:center',
-    'padding:56px',
-    'gap:22px',
-    'margin:8px auto 0',
+    `padding:${px(56)}`,
+    `gap:${px(22)}`,
+    positioned
+      ? `left:${clampPercent(merged.x!)}%;top:${clampPercent(merged.y!)}%;transform:translate(-50%,-50%);margin:0;z-index:2`
+      : 'margin:8px auto 0',
     'box-shadow:0 22px 60px rgba(15,23,42,0.22)',
   ].join(';');
   const badge =
-    '<span style="display:inline-flex;align-items:center;justify-content:center;width:104px;height:104px;border-radius:26px;border:2px solid rgba(255,255,255,0.72);background:rgba(255,255,255,0.1)">' +
-    CARD_ICON +
+    `<span style="display:inline-flex;align-items:center;justify-content:center;width:${px(104)};height:${px(104)};border-radius:${px(26)};border:2px solid rgba(255,255,255,0.72);background:rgba(255,255,255,0.1)">` +
+    CARD_ICON(Math.round(46 * k)) +
     '</span>';
-  return `<div data-card="1" style="${style}">${badge}<strong style="font-size:28px;line-height:1.15;font-weight:700;letter-spacing:-0.01em">${escapeHtml(merged.title)}</strong><span style="font-size:16px;line-height:1.4;opacity:0.78">${escapeHtml(merged.hint)}</span></div>`;
+  return `<div data-card="1" data-card-block="${escapeHtml(blockId)}" style="${style}">${badge}<strong style="font-size:${px(28)};line-height:1.15;font-weight:700;letter-spacing:-0.01em">${escapeHtml(merged.title)}</strong><span style="font-size:${px(16)};line-height:1.4;opacity:0.78">${escapeHtml(merged.hint)}</span></div>`;
+}
+
+/** A card positioned by coordinates leaves the content flow and floats on the sheet. */
+function isPositionedCard(block: SlideBlock): boolean {
+  if (block.kind !== 'image' && block.kind !== 'mermaid') return false;
+  const card = block.card;
+  return !!card?.enabled && typeof card.x === 'number' && typeof card.y === 'number';
 }
 
 function imageBlockHtml(block: Extract<SlideBlock, { kind: 'image' }>): string {
-  if (block.card?.enabled) return cardBlockHtml(block.card);
+  if (block.card?.enabled) return cardBlockHtml(block.card, block.id);
   const caption = block.caption
     ? `<figcaption style="margin-top:8px;font-size:15px;color:#9FB3C8;text-align:center">${escapeHtml(block.caption)}</figcaption>`
     : '';
@@ -244,7 +276,7 @@ function mermaidBlockHtml(block: Extract<SlideBlock, { kind: 'mermaid' }>): stri
   if (!block.svg) {
     return `<div style="padding:24px;border:1px dashed #1F3A4D;border-radius:10px;color:#8FA6B8;font-size:15px">Diagrama vazio — cole um código Mermaid.</div>`;
   }
-  if (block.card?.enabled) return cardBlockHtml(block.card);
+  if (block.card?.enabled) return cardBlockHtml(block.card, block.id);
   return `<div style="display:flex;justify-content:center;align-items:center;max-height:560px;overflow:hidden">${block.svg}</div>`;
 }
 
@@ -267,6 +299,7 @@ export function buildSlideMarkup(draft: SlideDraft): string {
   );
   const blocks = draft.blocks
     .filter((block) => block.kind !== 'background')
+    .filter((block) => !isPositionedCard(block))
     .map((block) => {
       if (block.kind === 'text') return textBlockHtml(block);
       if (block.kind === 'image') return imageBlockHtml(block);
@@ -274,6 +307,16 @@ export function buildSlideMarkup(draft: SlideDraft): string {
       return mermaidBlockHtml(block);
     })
     .join('');
+
+  // Positioned cards float above the sheet: their coordinates are percentages
+  // of the whole 1440x900 page, independent of the content flow.
+  const floatingCards = draft.blocks
+    .filter((block): block is Extract<SlideBlock, { kind: 'image' | 'mermaid' }> => isPositionedCard(block))
+    .map((block) => cardBlockHtml(block.card!, block.id))
+    .join('');
+  const cardLayer = floatingCards
+    ? `<div style="position:absolute;inset:0;z-index:2;pointer-events:none">${floatingCards}</div>`
+    : '';
 
   const header = [
     draft.title
@@ -287,7 +330,7 @@ export function buildSlideMarkup(draft: SlideDraft): string {
   const content = `<div style="position:relative;z-index:1;display:flex;flex-direction:column;gap:22px;min-height:0">${header}${blocks}</div>`;
   const bg = background ? backgroundBlockHtml(background) : '';
 
-  return `<div style="position:relative;box-sizing:border-box;width:${CAPTURE_W}px;height:${CAPTURE_H}px;padding:64px 76px;background:#0B1118;color:#F2F7FC;font-family:Inter, ui-sans-serif, system-ui, sans-serif;overflow:hidden">${bg}${content}</div>`;
+  return `<div style="position:relative;box-sizing:border-box;width:${CAPTURE_W}px;height:${CAPTURE_H}px;padding:64px 76px;background:#0B1118;color:#F2F7FC;font-family:Inter, ui-sans-serif, system-ui, sans-serif;overflow:hidden">${bg}${cardLayer}${content}</div>`;
 }
 
 /** Rasterise the draft into a carousel sheet; keeps the video embed for live playback. */

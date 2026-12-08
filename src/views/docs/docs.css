@@ -2733,7 +2733,19 @@ body.docs-locked {
 }
 
 .se-preview-sheet {
-  pointer-events: none;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* Cartão de arquitetura: arraste na prévia para mover na folha. */
+.se-preview-sheet [data-card="1"] {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+
+.se-preview-sheet [data-card="1"]:active {
+  cursor: grabbing;
 }
 
 .se-foot {
@@ -3048,6 +3060,62 @@ body.docs-locked {
   border-radius: 7px;
   background: #0E1A24;
   cursor: pointer;
+}
+
+.se-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 34px);
+  gap: 6px;
+  justify-content: start;
+  padding: 8px;
+  border: 1px solid #1F3A4D;
+  border-radius: 10px;
+  background: #0E1A24;
+  width: max-content;
+}
+
+.se-card-grid-dot {
+  width: 34px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #24455C;
+  border-radius: 6px;
+  background: #13232F;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.se-card-grid-dot:hover {
+  background: #1A3040;
+}
+
+.se-card-grid-dot.on {
+  border-color: #7FB2F0;
+  background: #24486A;
+  box-shadow: inset 0 0 0 1px #7FB2F0;
+}
+
+.se-card-grid-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.se-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: #7FB2F0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.se-link:hover {
+  color: #A7CBF5;
 }
 
 /* ------------------------------------------------ organizar slides */

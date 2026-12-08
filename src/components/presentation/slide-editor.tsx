@@ -1,8 +1,21 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import {
   buildSlideMarkup,
   captureDraft,
+  CARD_BASE_SIZE,
   CARD_COLORS,
+  CARD_MAX_SIZE,
+  CARD_MIN_SIZE,
+  cardSide,
   cloneSlideDraft,
   DEFAULT_CARD,
   FONT_OPTIONS,
@@ -99,6 +112,8 @@ export default function SlideEditor({ onClose, onSave, initial, editing = false 
   const [canvas, setCanvas] = useState<{ svg: string; title?: string } | null>(null);
 
   const previewRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const dragCleanup = useRef<(() => void) | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -122,6 +137,8 @@ export default function SlideEditor({ onClose, onSave, initial, editing = false 
     return () => document.removeEventListener('keydown', onKey, true);
   }, [onClose, saving, canvas]);
 
+  useEffect(() => () => dragCleanup.current?.(), []);
+
   const patchBlock = useCallback((id: string, patch: Partial<SlideBlock>): void => {
     setBlocks((current) =>
       current.map((block) => (block.id === id ? ({ ...block, ...patch } as SlideBlock) : block)),
@@ -144,6 +161,56 @@ export default function SlideEditor({ onClose, onSave, initial, editing = false 
   };
 
   const removeBlock = (id: string): void => setBlocks((current) => current.filter((b) => b.id !== id));
+
+  const setCardPosition = useCallback((id: string, x: number, y: number): void => {
+    setBlocks((current) =>
+      current.map((block) => {
+        if (block.id !== id || (block.kind !== 'image' && block.kind !== 'mermaid')) return block;
+        return { ...block, card: { ...DEFAULT_CARD, ...block.card, enabled: true, x, y } };
+      }),
+    );
+  }, []);
+
+  /** Arrasta o cartão na prévia para posicioná-lo livremente na folha. */
+  const onPreviewPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const cardEl = (event.target as HTMLElement).closest?.('[data-card-block]') as HTMLElement | null;
+    const blockId = cardEl?.dataset.cardBlock;
+    if (!blockId) return;
+    event.preventDefault();
+    dragCleanup.current?.();
+
+    const apply = (clientX: number, clientY: number): void => {
+      const rect = sheetRef.current?.getBoundingClientRect();
+      if (!rect || rect.width === 0 || rect.height === 0) return;
+      const x = Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100));
+      const y = Math.min(100, Math.max(0, ((clientY - rect.top) / rect.height) * 100));
+      setCardPosition(blockId, Math.round(x * 10) / 10, Math.round(y * 10) / 10);
+    };
+    apply(event.clientX, event.clientY);
+
+    let frame = 0;
+    let latest = { x: event.clientX, y: event.clientY };
+    const move = (ev: PointerEvent): void => {
+      latest = { x: ev.clientX, y: ev.clientY };
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        apply(latest.x, latest.y);
+      });
+    };
+    const end = (): void => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      dragCleanup.current = null;
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    dragCleanup.current = end;
+  };
+
   const moveBlock = (id: string, delta: number): void => {
     setBlocks((current) => {
       const from = current.findIndex((b) => b.id === id);
@@ -283,6 +350,50 @@ export default function SlideEditor({ onClose, onSave, initial, editing = false 
                   onChange={(e) => setCard({ color: e.currentTarget.value })}
                   aria-label="Escolher outra cor"
                 />
+              </div>
+            </div>
+            <label className="se-field">
+              <span>Tamanho do cartão: {cardSide(card)}px</span>
+              <input
+                type="range"
+                min={CARD_MIN_SIZE}
+                max={CARD_MAX_SIZE}
+                step={20}
+                value={cardSide(card)}
+                onChange={(e) => setCard({ size: Number(e.currentTarget.value) })}
+              />
+            </label>
+            <div className="se-field">
+              <span>Posição do cartão</span>
+              <div className="se-card-grid" role="group" aria-label="Posição do cartão na folha">
+                {[24, 50, 76].map((top) =>
+                  [26, 50, 74].map((left) => {
+                    const active =
+                      Math.abs((card.x ?? -99) - left) < 6 && Math.abs((card.y ?? -99) - top) < 6;
+                    return (
+                      <button
+                        key={`${left}-${top}`}
+                        type="button"
+                        className={'se-card-grid-dot' + (active ? ' on' : '')}
+                        aria-label={`Posicionar em ${left}% / ${top}%`}
+                        aria-pressed={active}
+                        onClick={() => setCard({ x: left, y: top })}
+                      />
+                    );
+                  }),
+                )}
+              </div>
+              <div className="se-card-grid-foot">
+                <span className="se-hint">
+                  {typeof card.x === 'number' && typeof card.y === 'number'
+                    ? `Livre em ${card.x.toFixed(0)}% / ${card.y.toFixed(0)}% — arraste na prévia para ajustar.`
+                    : 'Arraste o cartão na prévia para posicionar livremente.'}
+                </span>
+                {typeof card.x === 'number' || typeof card.y === 'number' ? (
+                  <button type="button" className="se-link" onClick={() => setCard({ x: undefined, y: undefined })}>
+                    Voltar ao fluxo
+                  </button>
+                ) : null}
               </div>
             </div>
           </div>
@@ -472,6 +583,8 @@ export default function SlideEditor({ onClose, onSave, initial, editing = false 
               <div style={{ height: 900 * scale, overflow: 'hidden' }}>
                 <div
                   className="se-preview-sheet"
+                  ref={sheetRef}
+                  onPointerDown={onPreviewPointerDown}
                   style={{ width: 1440, height: 900, transform: `scale(${scale})`, transformOrigin: 'top left' }}
                   dangerouslySetInnerHTML={{ __html: previewHtml }}
                 />
