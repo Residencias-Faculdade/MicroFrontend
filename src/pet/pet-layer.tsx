@@ -74,12 +74,6 @@ function delay(ms: number): Promise<void> {
   });
 }
 
-function nextFrame(): Promise<void> {
-  return new Promise((resolve) => {
-    window.requestAnimationFrame(() => resolve());
-  });
-}
-
 function nextPaint(): Promise<void> {
   return new Promise((resolve) => {
     window.requestAnimationFrame(() => {
@@ -324,10 +318,6 @@ export function PetLayer() {
     const next = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
     if (dock.style.transform === next) return false;
     dock.style.transform = next;
-    if (!dock.classList.contains('is-placed')) {
-      void dock.offsetWidth;
-      dock.classList.add('is-placed');
-    }
     return true;
   };
 
@@ -436,7 +426,12 @@ export function PetLayer() {
   }, [centered, promptOpen, touring, hidden]);
 
   useLayoutEffect(() => {
+    const dock = dockRef.current;
+    if (!dock) return;
+    dock.style.transition = 'none';
     moveDockTo(restPosition().x, restPosition().y);
+    void dock.offsetWidth;
+    dock.style.removeProperty('transition');
     // Estado inicial: primeiro posicionamento sem transicao.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -762,7 +757,7 @@ export function PetLayer() {
     setTouring(true);
     bringPetToFront();
 
-    await nextFrame();
+    await nextPaint();
     await settleDockTo(restPosition(), true);
     await pullSidebar();
 
@@ -805,7 +800,7 @@ export function PetLayer() {
     setCentered(false);
     clearLine();
     setTouring(true);
-    await nextFrame();
+    await nextPaint();
     await settleDockTo(restPosition(), true);
     await pullSidebar();
 
@@ -838,8 +833,10 @@ export function PetLayer() {
     setPromptOpen(false);
     setCentered(false);
     window.requestAnimationFrame(() => {
-      if (promptOpenRef.current || modeRef.current.touring) return;
-      moveDockAndSettle(restPosition(), true);
+      window.requestAnimationFrame(() => {
+        if (promptOpenRef.current || modeRef.current.touring) return;
+        moveDockAndSettle(restPosition(), true);
+      });
     });
   };
 
