@@ -16,10 +16,10 @@ const filler = [
 const finals = ['Pronto para o uso', 'Carregamento concluído'] as const;
 
 const loaderCss = `
-  .box-loader-container { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:48px; min-height:480px; width:100%; padding:48px 16px 40px; background:#f8fafc; transform-style:preserve-3d; }
+  .box-loader-container { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:48px; box-sizing:border-box; min-height:calc(100vh - 64px); width:100%; padding:48px 16px 40px; background:#fff; transform-style:preserve-3d; }
   .loader { --duration: 3s; --primary: rgba(0,0,0,1); --primary-light:#333333; --primary-rgba:rgba(0,0,0,0); width:200px; height:320px; position:relative; transform-style:preserve-3d; }
   @media (max-width:480px){ .loader{ zoom:0.44; } }
-  .loader:before,.loader:after{ --r:20.5deg; content:""; width:320px; height:140px; position:absolute; right:32%; bottom:-11px; background:#f8fafc; transform:translateZ(200px) rotate(var(--r)); animation:mask var(--duration) linear forwards infinite; }
+  .loader:before,.loader:after{ --r:20.5deg; content:""; width:320px; height:140px; position:absolute; right:32%; bottom:-11px; background:#fff; transform:translateZ(200px) rotate(var(--r)); animation:mask var(--duration) linear forwards infinite; }
   .loader:after{ --r:-20.5deg; right:auto; left:32%; }
   .loader .ground{ position:absolute; left:-50px; bottom:-120px; transform-style:preserve-3d; transform:rotateY(-47deg) rotateX(-15deg) rotateZ(15deg) scale(1); }
   .loader .ground div{ transform:rotateX(90deg) rotateY(0deg) translate(-48px,-120px) translateZ(100px) scale(0); width:200px; height:200px; background:var(--primary); background:linear-gradient(45deg,var(--primary) 0%,var(--primary) 50%,var(--primary-light) 50%,var(--primary-light) 100%); transform-style:preserve-3d; animation:ground var(--duration) linear forwards infinite; }

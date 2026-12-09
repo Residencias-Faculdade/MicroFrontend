@@ -158,7 +158,24 @@ function showApp(): void {
   errorBox.style.display = 'none';
   siteHeader.style.display = 'flex';
   appLayout.style.display = 'grid';
+  preloadModules();
   void import('./pet/mount-pet').then((m) => m.mountPet()).catch(() => undefined);
+}
+
+function preloadModules(): void {
+  const pending = microfrontends.filter(
+    (entry) => entry.tag !== activeTag && !customElements.get(entry.tag),
+  );
+  let index = 0;
+  const next = (): void => {
+    if (index >= pending.length) return;
+    const entry = pending[index];
+    index += 1;
+    void ensureModuleLoaded(entry)
+      .catch(() => undefined)
+      .finally(() => window.setTimeout(next, 300));
+  };
+  window.setTimeout(next, 1200);
 }
 
 function showError(message: string): void {
@@ -531,33 +548,47 @@ async function selectMicrofrontend(tag: string): Promise<void> {
   }
 
   try {
-    await loadScript(entry.url, entry.tag);
+    await ensureModuleLoaded(entry);
   } finally {
     if (localLoader) localLoader.destroy();
     if (loaderHost) loaderHost.remove();
   }
 
   if (tag.includes('member')) {
-    const savedProject = localStorage.getItem('selectedProjectId');
+    const savedProject = localStorage.getItem('selectedProjectId') ?? '1';
     if (savedProject) {
       window.dispatchEvent(new CustomEvent('project-selected', { detail: savedProject }));
     }
   }
 }
 
-function loadScript(url: string, tag: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (customElements.get(tag)) {
-      resolve();
-      return;
-    }
+const moduleLoads = new Map<string, Promise<void>>();
+
+function ensureModuleLoaded(entry: Microfrontend): Promise<void> {
+  const running = moduleLoads.get(entry.tag);
+  if (running) {
+    return running;
+  }
+  if (customElements.get(entry.tag)) {
+    const ready = Promise.resolve();
+    moduleLoads.set(entry.tag, ready);
+    return ready;
+  }
+  const promise = new Promise<void>((resolve, reject) => {
     const script = document.createElement('script');
     script.type = 'module';
-    script.src = url;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error(`falha ao carregar ${url}`));
+    script.src = entry.url;
+    script.onerror = () => {
+      moduleLoads.delete(entry.tag);
+      reject(new Error(`falha ao carregar ${entry.url}`));
+    };
     document.head.appendChild(script);
+    const defined = customElements.whenDefined(entry.tag);
+    const guard = new Promise<void>((done) => window.setTimeout(done, 60000));
+    void Promise.race([defined, guard]).then(() => resolve());
   });
+  moduleLoads.set(entry.tag, promise);
+  return promise;
 }
 
 async function initKeycloakAuth(): Promise<void> {

@@ -6,7 +6,7 @@ type CollectionConfig = {
   numericId: boolean;
 };
 
-const STORAGE_PREFIX = 'apicenter:mockdb:';
+const STORAGE_PREFIX = 'apicenter:mockdb:v2:';
 
 const projetosSeed: Row[] = [
   { id: '1', nome: 'Sistema de Gerenciamento de Usuários', ambiente: 'dev' },
@@ -21,10 +21,28 @@ const projetosSeed: Row[] = [
   { id: '10', nome: 'Sistema de Gerenciamento de produtos', ambiente: 'prod' },
 ];
 
+const tagsSeed: Row[] = [
+  { id: '1', name: 'financeiro', description: 'Arrecadação, repasses e conciliação', type: 'backend' },
+  { id: '2', name: 'fiscal', description: 'Tributos, notas e obrigações acessórias', type: 'backend' },
+  { id: '3', name: 'cadastro', description: 'Contribuintes, empresas e credenciais', type: 'frontend' },
+  { id: '4', name: 'seguranca', description: 'Identidade, auditoria e conformidade', type: 'infra' },
+  { id: '5', name: 'observabilidade', description: 'Métricas, logs e rastreamento', type: 'observabilidade' },
+  { id: '6', name: 'infraestrutura', description: 'Cluster, rede e publicação', type: 'infra' },
+];
+
 const membersSeed: Row[] = [
-  { id: '1', projectId: 1, email: 'ana@gmail.com', role: 'Admin' },
-  { id: '2', projectId: 2, email: 'carlos@gmail.com', role: 'Operator' },
-  { id: '3', projectId: 3, email: 'bia@gmail.com', role: 'Viewer' },
+  { id: '1', projectId: 1, email: 'ana.silva@sefaz.se.gov.br', role: 'Admin', tags: ['financeiro', 'cadastro'] },
+  { id: '2', projectId: 1, email: 'carlos.souza@sefaz.se.gov.br', role: 'Operator', tags: ['fiscal'] },
+  { id: '3', projectId: 1, email: 'bia.lima@sefaz.se.gov.br', role: 'Viewer', tags: [] },
+  { id: '4', projectId: 2, email: 'diego.alves@sefaz.se.gov.br', role: 'Admin', tags: ['financeiro'] },
+  { id: '5', projectId: 2, email: 'elisa.rocha@sefaz.se.gov.br', role: 'Operator', tags: ['observabilidade'] },
+  { id: '6', projectId: 3, email: 'fabio.melo@sefaz.se.gov.br', role: 'Admin', tags: ['cadastro', 'seguranca'] },
+  { id: '7', projectId: 3, email: 'gabriela.dias@sefaz.se.gov.br', role: 'Viewer', tags: [] },
+  { id: '8', projectId: 4, email: 'heitor.lima@sefaz.se.gov.br', role: 'Operator', tags: ['fiscal'] },
+  { id: '9', projectId: 4, email: 'isabela.pereira@sefaz.se.gov.br', role: 'Admin', tags: ['financeiro', 'observabilidade'] },
+  { id: '10', projectId: 5, email: 'joao.santos@sefaz.se.gov.br', role: 'Viewer', tags: [] },
+  { id: '11', projectId: 6, email: 'karina.alves@sefaz.se.gov.br', role: 'Operator', tags: ['seguranca'] },
+  { id: '12', projectId: 7, email: 'lucas.ferreira@sefaz.se.gov.br', role: 'Admin', tags: ['infraestrutura'] },
 ];
 
 const backendsSeed: Row[] = [
@@ -99,70 +117,140 @@ const backendsSeed: Row[] = [
 const gatewaysSeed: Row[] = [
   {
     id: 1,
-    nome: 'Gateway Pagamentos',
+    nome: 'Gateway Arrecadação',
     enderecoIp: '192.168.1.10',
     ativo: true,
-    contextPath: '/pagamentos',
+    contextPath: '/arrecadacao',
     gitlabId: 101,
-    tags: ['pagamento', 'producao'],
-    porta: '8080',
+    tags: ['financeiro', 'cadastro'],
+    porta: 8081,
+    nodePort: null,
     tentativasRetentativa: 3,
-    host: 'gw-pag.internal',
-    descricao: 'Gateway para processamento de pagamentos',
+    host: 'gw-arrecadacao.internal',
+    descricao: 'Entrada dos serviços de arrecadação',
     urlMetricas: 'http://metrics:9090',
-    urlExterna: 'https://pag.empresa.com',
-    urlInterna: 'http://pag.internal:8080',
+    urlExterna: 'https://arrecadacao.sefaz.se.gov.br',
+    urlInterna: 'http://gw-arrecadacao.internal:8081',
     rateLimit: 1000,
     backendIds: [1, 2],
     backends: [
       { id: 1, descricao: 'Backend Pagamentos', status: 'UP', baseUrl: 'https://pag-api.empresa.com' },
       { id: 2, descricao: 'Backend Cadastro', status: 'UP', baseUrl: 'https://cad-api.empresa.com' },
     ],
+    status: 'UP',
+    latenciaMs: 38,
+    desiredReplicas: 2,
+    readyReplicas: 2,
+    ultimoErro: '',
   },
   {
     id: 2,
-    nome: 'Gateway Cadastro',
+    nome: 'Gateway Fiscal',
     enderecoIp: '192.168.1.20',
     ativo: true,
-    contextPath: '/cadastro',
+    contextPath: '/fiscal',
     gitlabId: 102,
-    tags: ['cadastro', 'hml'],
-    porta: '8081',
+    tags: ['fiscal'],
+    porta: 8082,
+    nodePort: null,
     tentativasRetentativa: 2,
-    host: 'gw-cad.internal',
-    descricao: 'Gateway de cadastro de clientes',
-    urlMetricas: '',
-    urlExterna: '',
-    urlInterna: '',
+    host: 'gw-fiscal.internal',
+    descricao: 'Tributos, notas e obrigações acessórias',
+    urlMetricas: 'http://metrics:9090',
+    urlExterna: 'https://fiscal.sefaz.se.gov.br',
+    urlInterna: 'http://gw-fiscal.internal:8082',
     rateLimit: 500,
     backendIds: [3],
     backends: [
       { id: 3, descricao: 'Backend Clientes', status: 'DOWN', baseUrl: 'https://clientes-api.empresa.com' },
     ],
+    status: 'DEGRADED',
+    latenciaMs: 412,
+    desiredReplicas: 2,
+    readyReplicas: 1,
+    ultimoErro: 'réplica 2 reiniciando',
   },
   {
     id: 3,
-    nome: 'Gateway Relatorios',
+    nome: 'Gateway Cadastro',
     enderecoIp: '192.168.1.30',
+    ativo: true,
+    contextPath: '/cadastro',
+    gitlabId: 103,
+    tags: ['cadastro', 'seguranca'],
+    porta: 8083,
+    nodePort: null,
+    tentativasRetentativa: 3,
+    host: 'gw-cadastro.internal',
+    descricao: 'Cadastro de contribuintes e credenciais',
+    urlMetricas: '',
+    urlExterna: 'https://cadastro.sefaz.se.gov.br',
+    urlInterna: 'http://gw-cadastro.internal:8083',
+    rateLimit: 800,
+    backendIds: [2],
+    backends: [
+      { id: 2, descricao: 'Backend Cadastro', status: 'UP', baseUrl: 'https://cad-api.empresa.com' },
+    ],
+    status: 'UP',
+    latenciaMs: 57,
+    desiredReplicas: 2,
+    readyReplicas: 2,
+    ultimoErro: '',
+  },
+  {
+    id: 4,
+    nome: 'Gateway Auditoria',
+    enderecoIp: '192.168.1.40',
+    ativo: true,
+    contextPath: '/auditoria',
+    gitlabId: 104,
+    tags: ['seguranca', 'observabilidade'],
+    porta: 8084,
+    nodePort: null,
+    tentativasRetentativa: 4,
+    host: 'gw-auditoria.internal',
+    descricao: 'Malha fiscal e consultas de auditoria',
+    urlMetricas: 'http://metrics:9090',
+    urlExterna: '',
+    urlInterna: 'http://gw-auditoria.internal:8084',
+    rateLimit: 300,
+    backendIds: [],
+    backends: [],
+    status: 'DOWN',
+    latenciaMs: 0,
+    desiredReplicas: 2,
+    readyReplicas: 0,
+    ultimoErro: 'sem réplicas prontas',
+  },
+  {
+    id: 5,
+    nome: 'Gateway Relatórios',
+    enderecoIp: '192.168.1.50',
     ativo: false,
     contextPath: '/relatorios',
-    gitlabId: 103,
-    tags: ['relatorio', 'hml'],
-    porta: '8082',
+    gitlabId: 105,
+    tags: ['observabilidade'],
+    porta: 8085,
+    nodePort: null,
     tentativasRetentativa: 5,
-    host: 'gw-rel.internal',
-    descricao: 'Gateway de relatórios gerenciais',
+    host: 'gw-relatorios.internal',
+    descricao: 'Relatórios gerenciais e indicadores',
     urlMetricas: '',
     urlExterna: '',
     urlInterna: '',
     rateLimit: 200,
     backendIds: [],
     backends: [],
+    status: 'UNKNOWN',
+    latenciaMs: null,
+    desiredReplicas: 0,
+    readyReplicas: 0,
+    ultimoErro: '',
   },
 ];
 
 const COLLECTIONS: Record<string, CollectionConfig> = {
-  tags: { path: 'tags', seed: [], numericId: false },
+  tags: { path: 'tags', seed: tagsSeed, numericId: false },
   members: { path: 'members', seed: membersSeed, numericId: true },
   projetos: { path: 'projetos', seed: projetosSeed, numericId: false },
   gateways: { path: 'v1/gateways', seed: gatewaysSeed, numericId: true },
@@ -236,6 +324,16 @@ function resolveCollection(pathname: string): { collection: string; rest: string
 
 function matchesQuery(row: Row, params: URLSearchParams): boolean {
   for (const [key, value] of params.entries()) {
+    if (key === 'page' || key === 'size') {
+      continue;
+    }
+    if (key === 'tag') {
+      const tags = Array.isArray(row['tags']) ? row['tags'].map((item) => String(item)) : [];
+      if (value.trim() !== '' && !tags.some((tag) => tag.toLowerCase() === value.toLowerCase())) {
+        return false;
+      }
+      continue;
+    }
     if (String(row[key]) !== value) {
       return false;
     }
@@ -282,7 +380,7 @@ function handleRequest(method: string, url: URL, body: string | null): ApiResult
   if (!id) {
     if (method === 'GET') {
       const filtered = rows.filter((row) => matchesQuery(row, url.searchParams));
-      if (collection === 'backends') {
+      if (collection === 'backends' || collection === 'gateways') {
         return { status: 200, body: paginate(filtered, url.searchParams) };
       }
       return { status: 200, body: filtered };
@@ -306,7 +404,7 @@ function handleRequest(method: string, url: URL, body: string | null): ApiResult
   }
 
   if (method === 'PUT') {
-    rows[index] = { ...payload, id: rows[index]['id'] };
+    rows[index] = { ...rows[index], ...payload, id: rows[index]['id'] };
     writeRows(collection, rows);
     return { status: 200, body: rows[index] };
   }
