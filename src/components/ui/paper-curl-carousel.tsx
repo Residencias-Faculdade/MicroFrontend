@@ -40,6 +40,12 @@ export type PaperCurlItem = {
   diagrams?: ({ svg: string; title?: string } | { src: string; title?: string })[]
   /** Percentage rect of the clickable cover card on the sheet. */
   canvasSpot?: { left: number; top: number; width: number; height: number }
+  /**
+   * How the image meets the stage. `cover` fills it edge to edge (imported
+   * slides, whose ratio may differ slightly from the deck frame); `contain`
+   * keeps the whole image visible on the stage background.
+   */
+  fit?: 'contain' | 'cover'
   /** The editable draft, kept so this slide can be reopened in the editor. */
   draft?: SlideDraft
 }
@@ -984,6 +990,7 @@ export default function PaperCurlCarousel({
               src={current.src}
               alt={current.alt ?? current.title ?? ""}
               draggable={false}
+              style={current.fit === 'cover' ? { objectFit: 'cover' } : undefined}
             />
           ) : null
         ) : failed ? (

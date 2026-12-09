@@ -10,8 +10,18 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 const OUT_W = 1440;
 const OUT_H = 900;
 const QUALITY = 0.92;
+const FRAME_RATIO = OUT_W / OUT_H;
+const SLIDE_TOLERANCE = 0.15;
 
 export type PdfProgress = (done: number, total: number) => void;
+
+// Página com proporção próxima do slide (16:9, 16:10) é tratada como slide e
+// preenche o quadro; páginas muito diferentes (retrato, ultrawide) são
+// documentos e cabem inteiras, com faixas.
+function isSlidePage(width: number, height: number): boolean {
+  const ratio = width / height;
+  return Math.abs(ratio - FRAME_RATIO) / FRAME_RATIO <= SLIDE_TOLERANCE;
+}
 
 function composePage(pageCanvas: HTMLCanvasElement): string {
   const out = document.createElement('canvas');
@@ -53,15 +63,14 @@ function composePage(pageCanvas: HTMLCanvasElement): string {
   }
   ctx.fillStyle = frame;
   ctx.fillRect(0, 0, OUT_W, OUT_H);
-  const x = (OUT_W - pageCanvas.width) / 2;
-  const y = (OUT_H - pageCanvas.height) / 2;
-  ctx.drawImage(pageCanvas, x, y);
+  ctx.drawImage(pageCanvas, (OUT_W - pageCanvas.width) / 2, (OUT_H - pageCanvas.height) / 2);
   return out.toDataURL('image/jpeg', QUALITY);
 }
 
 /**
  * Render every page of a PDF into slide images that fit the carousel frame.
- * Pages keep their aspect ratio (contain, centred on white), never cropped.
+ * Slides (near the frame ratio) fill it edge to edge; documents keep their
+ * aspect ratio, centred on a backing colour sampled from the page.
  */
 export async function importPdfFile(file: File, onProgress?: PdfProgress): Promise<PaperCurlItem[]> {
   const data = new Uint8Array(await file.arrayBuffer());
@@ -74,9 +83,12 @@ export async function importPdfFile(file: File, onProgress?: PdfProgress): Promi
     for (let number = 1; number <= doc.numPages; number += 1) {
       const page = await doc.getPage(number);
 
-      // Scale so the whole page fits inside OUT_W x OUT_H with a small breath.
+      // Páginas de slide são renderizadas no tamanho que cobre o quadro; as
+      // demais cabem inteiras (a composição decide com a mesma regra).
       const natural = page.getViewport({ scale: 1 });
-      const scale = Math.min((OUT_W * 0.94) / natural.width, (OUT_H * 0.94) / natural.height);
+      const scale = isSlidePage(natural.width, natural.height)
+        ? Math.max(OUT_W / natural.width, OUT_H / natural.height)
+        : Math.min(OUT_W / natural.width, OUT_H / natural.height);
       const viewport = page.getViewport({ scale });
 
       const pageCanvas = document.createElement('canvas');
@@ -87,8 +99,14 @@ export async function importPdfFile(file: File, onProgress?: PdfProgress): Promi
 
       await page.render({ canvas: pageCanvas, canvasContext: ctx, viewport }).promise;
 
+      const slide = isSlidePage(natural.width, natural.height);
+      const src = slide
+        ? pageCanvas.toDataURL('image/jpeg', QUALITY)
+        : composePage(pageCanvas);
+
       items.push({
-        src: composePage(pageCanvas),
+        src,
+        fit: slide ? 'cover' : 'contain',
         title: baseName,
         caption: doc.numPages > 1 ? `PDF · página ${number} de ${doc.numPages}` : 'PDF importado',
         alt: `${baseName} — página ${number}`,
