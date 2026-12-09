@@ -9,6 +9,7 @@ import {
   cloneSlideDraft,
   type SlideDraft,
 } from '@/components/presentation/editor-capture';
+import { isWarmed, warmSlides } from '@/components/presentation/slide-preload';
 import {
   createRoomCode,
   isLocalHost,
@@ -146,6 +147,8 @@ export default function PresentationDeck({
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const [index, setIndex] = useState(0);
   const [deck, setDeck] = useState<PaperCurlItem[]>(() => deckCache);
+  const [mediaReady, setMediaReady] = useState<boolean>(() => deckCache.every((item) => isWarmed(item.src)));
+  const [warming, setWarming] = useState<{ done: number; total: number } | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -174,12 +177,36 @@ export default function PresentationDeck({
   const total = deck.length;
   const currentItem = deck[index];
   const autoplay = prefs.auto && total > 1 ? prefs.interval : 0;
-  const ready = total > 0;
+  const ready = total > 0 && mediaReady;
 
   const commitDeck = useCallback((next: PaperCurlItem[]): void => {
     deckCache = next;
     setDeck(next);
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    const sources = deck.flatMap((item) => [
+      item.src,
+      ...(item.diagrams ?? []).map((diagram) => ('src' in diagram ? diagram.src : '')),
+    ]);
+    if (sources.every((src) => isWarmed(src))) {
+      setWarming(null);
+      setMediaReady(true);
+      return;
+    }
+    setMediaReady(false);
+    void warmSlides(sources, (done, count) => {
+      if (alive) setWarming({ done, total: count });
+    }).then(() => {
+      if (!alive) return;
+      setWarming(null);
+      setMediaReady(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [deck]);
 
   // Seed from the captured slides the first time they arrive; afterwards the
   // deck is owned here so import/create/reorder are not clobbered.
@@ -767,8 +794,10 @@ export default function PresentationDeck({
           <div className="presentation-loader" role="status" aria-live="polite">
             <span className="presentation-spinner" aria-hidden="true" />
             <p>
-              Preparando apresentação…
-              {loading ? ` ${loading.done}/${loading.total}` : ''}
+              {warming
+                ? `Carregando slides… ${warming.done}/${warming.total}`
+                : 'Preparando apresentação…'}
+              {!warming && loading ? ` ${loading.done}/${loading.total}` : ''}
             </p>
           </div>
         ) : (

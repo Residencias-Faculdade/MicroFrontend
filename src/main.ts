@@ -187,6 +187,13 @@ function showError(message: string): void {
   errorMsg.textContent = message;
 }
 
+function registerServiceWorker(): void {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  });
+}
+
 function isAlreadyLoaded(): boolean {
   return (
     microfrontends.length > 0 &&
@@ -664,6 +671,7 @@ async function bootstrap(): Promise<void> {
     return;
   }
 
+  registerServiceWorker();
   installLocalApi();
   if (AUTH_MODE === 'local') {
     await ensureSeed();
