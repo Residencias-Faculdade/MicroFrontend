@@ -559,9 +559,11 @@ export default function PresentationDeck({
         title: item.title || prev?.title,
         caption: item.caption || prev?.caption,
         alt: item.alt || prev?.alt,
-        video: prev?.video,
-        diagrams: prev?.diagrams,
-        canvasSpot: prev?.canvasSpot,
+        // O que o editor produziu vence; o que ele não produz (só acontece ao
+        // reeditar um slide capturado) continua vindo do slide anterior.
+        video: item.video ?? prev?.video,
+        diagrams: item.diagrams && item.diagrams.length > 0 ? item.diagrams : prev?.diagrams,
+        canvasSpot: item.canvasSpot ?? prev?.canvasSpot,
       };
       commitDeck(next);
       setIndex(editingIndex);
