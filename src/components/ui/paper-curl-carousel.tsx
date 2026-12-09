@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import type { SlideDraft } from "@/components/presentation/editor-capture"
+import type { SlideCard, SlideDraft } from "@/components/presentation/editor-capture"
 
 /**
  * Paper Curl Carousel — every slide is a printed sheet. Drag its edge, click,
@@ -40,6 +40,7 @@ export type PaperCurlItem = {
   diagrams?: ({ svg: string; title?: string } | { src: string; title?: string })[]
   /** Percentage rect of the clickable cover card on the sheet. */
   canvasSpot?: { left: number; top: number; width: number; height: number }
+  cover?: SlideCard
   /**
    * How the image meets the stage. `cover` fills it edge to edge (imported
    * slides, whose ratio may differ slightly from the deck frame); `contain`

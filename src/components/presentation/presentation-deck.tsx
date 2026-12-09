@@ -1,9 +1,14 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
 import PaperCurlCarousel, { type PaperCurlItem } from '@/components/ui/paper-curl-carousel';
 import { DEFAULT_DECK } from '@/components/presentation/default-deck';
 import SlideEditor from '@/components/presentation/slide-editor';
 import SlideOrder from '@/components/presentation/slide-order';
-import { cloneSlideDraft, type SlideDraft } from '@/components/presentation/editor-capture';
+import {
+  CARD_BASE_SIZE,
+  cardSide,
+  cloneSlideDraft,
+  type SlideDraft,
+} from '@/components/presentation/editor-capture';
 import {
   createRoomCode,
   isLocalHost,
@@ -588,6 +593,7 @@ export default function PresentationDeck({
 
   const video = currentItem?.video;
   const diagrams = currentItem?.diagrams ?? [];
+  const coverCard = currentItem?.cover;
   // O deck abre com o PDF institucional; o roteiro capturado da documentação
   // continua a um clique, para não se perder.
   const onScriptDeck = deck !== DEFAULT_DECK;
@@ -780,6 +786,32 @@ export default function PresentationDeck({
               stageOverlay={
                 currentItem?.canvasSpot && diagrams.length > 0 ? (
                   <div className="presentation-card-layer">
+                    {coverCard ? (
+                      <div
+                        className="presentation-card"
+                        aria-hidden="true"
+                        style={
+                          {
+                            left: `${currentItem.canvasSpot.left}%`,
+                            top: `${currentItem.canvasSpot.top}%`,
+                            width: `${currentItem.canvasSpot.width}%`,
+                            height: `${currentItem.canvasSpot.height}%`,
+                            background: coverCard.color,
+                            '--k': cardSide(coverCard) / CARD_BASE_SIZE,
+                          } as CSSProperties
+                        }
+                      >
+                        <span className="presentation-card-badge">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="m12 2 9 5-9 5-9-5 9-5Z" />
+                            <path d="m3 12 9 5 9-5" />
+                            <path d="m3 17 9 5 9-5" />
+                          </svg>
+                        </span>
+                        <strong className="presentation-card-title">{coverCard.title}</strong>
+                        <span className="presentation-card-hint">{coverCard.hint}</span>
+                      </div>
+                    ) : null}
                     <button
                       type="button"
                       className="presentation-card-hit"
