@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import PaperCurlCarousel, { type PaperCurlItem } from '@/components/ui/paper-curl-carousel';
+import { DEFAULT_DECK } from '@/components/presentation/default-deck';
 import SlideEditor from '@/components/presentation/slide-editor';
 import SlideOrder from '@/components/presentation/slide-order';
 import { cloneSlideDraft, type SlideDraft } from '@/components/presentation/editor-capture';
@@ -44,7 +45,7 @@ type Prefs = { auto: boolean; interval: Interval };
  * outlives an open/close of the presentation. The React root unmounts on
  * close, so the working deck is kept at module scope and re-seeded next time.
  */
-let deckCache: PaperCurlItem[] = [];
+let deckCache: PaperCurlItem[] = DEFAULT_DECK;
 
 function isInterval(value: number): value is Interval {
   return (INTERVALS as readonly number[]).includes(value);
@@ -111,6 +112,13 @@ const ICON_LAYERS = (
     <path d="m12 2 9 5-9 5-9-5 9-5Z" />
     <path d="m3 12 9 5 9-5" />
     <path d="m3 17 9 5 9-5" />
+  </svg>
+);
+
+const ICON_SCRIPT = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+    <path d="M8 8h8M8 12h8M8 16h5" />
   </svg>
 );
 
@@ -578,6 +586,20 @@ export default function PresentationDeck({
 
   const video = currentItem?.video;
   const diagrams = currentItem?.diagrams ?? [];
+  // O deck abre com o PDF institucional; o roteiro capturado da documentação
+  // continua a um clique, para não se perder.
+  const onScriptDeck = deck !== DEFAULT_DECK;
+  const toggleDeckSet = (): void => {
+    if (onScriptDeck) {
+      commitDeck(DEFAULT_DECK);
+      setIndex(0);
+      return;
+    }
+    if (items.length > 0) {
+      commitDeck(items);
+      setIndex(0);
+    }
+  };
   // Web Crypto (exigido pelo WebRTC do controle) só existe em contexto seguro.
   // Em HTTP na rede local o celular não conecta; avisamos antes de escanear.
   const remoteWarning = !window.isSecureContext
@@ -649,6 +671,22 @@ export default function PresentationDeck({
             disabled={total < 2}
           >
             {ICON_LAYERS}
+          </button>
+          <button
+            type="button"
+            className="presentation-icon-btn"
+            onClick={toggleDeckSet}
+            aria-label={onScriptDeck ? 'Voltar aos slides padrão' : 'Ver roteiro de arquitetura'}
+            title={
+              onScriptDeck
+                ? 'Voltar aos slides padrão (PDF)'
+                : items.length > 0
+                  ? 'Ver roteiro de arquitetura'
+                  : 'O roteiro ainda está sendo preparado'
+            }
+            disabled={!onScriptDeck && items.length === 0}
+          >
+            {ICON_SCRIPT}
           </button>
           <button
             type="button"
