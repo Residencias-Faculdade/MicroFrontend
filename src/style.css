@@ -515,6 +515,8 @@ body {
   .microfrontend-mount {
     padding: 4px 2px 8px;
     min-height: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
   }
   .microfrontends,
   #adminView,
