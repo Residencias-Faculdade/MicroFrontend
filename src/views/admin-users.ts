@@ -268,11 +268,11 @@ export function renderAdminUsers(host: HTMLElement, options: AdminUsersOptions):
       .map(
         (user) => `
           <tr>
-            <td>${escapeHtml(user.name)}</td>
-            <td>${escapeHtml(user.email)}</td>
-            <td><span class="admin-pill">${user.role}</span></td>
-            <td class="admin-access">${escapeHtml(sectionsLabel(user))}</td>
-            <td>
+            <td data-label="Nome">${escapeHtml(user.name)}</td>
+            <td data-label="E-mail">${escapeHtml(user.email)}</td>
+            <td data-label="Perfil"><span class="admin-pill">${user.role}</span></td>
+            <td class="admin-access" data-label="Acessos">${escapeHtml(sectionsLabel(user))}</td>
+            <td data-label="Status">
               <span class="admin-status ${user.active ? 'on' : 'off'}">
                 ${user.active ? 'Ativo' : 'Inativo'}
               </span>

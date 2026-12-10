@@ -405,8 +405,26 @@ body {
 
 /* Mobile: sidebar vira downbar fixa com os atalhos dos domínios */
 @media (max-width: 700px) {
+  body {
+    overflow-x: hidden;
+  }
   .shell-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .site-header {
+    height: 56px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .header-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.95rem;
+    line-height: 1.2;
+  }
+  .header-actions {
+    flex: 0 0 auto;
+    gap: 2px;
   }
   .sidebar {
     position: fixed;
@@ -414,7 +432,7 @@ body {
     right: 0;
     bottom: 0;
     top: auto;
-    width: 100%;
+    width: auto;
     height: auto;
     min-height: 0;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
@@ -427,7 +445,7 @@ body {
   }
   /* A barra não colapsa: `sidebar-collapsed` é ignorado no mobile. */
   .shell-layout.sidebar-collapsed .sidebar {
-    width: 100%;
+    width: auto;
     min-width: 0;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     border-right: 0;
@@ -442,32 +460,38 @@ body {
   }
   .sidebar-nav {
     display: flex;
-    gap: 4px;
+    gap: 2px;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    padding-bottom: 2px;
   }
   .sidebar-nav::-webkit-scrollbar {
     display: none;
   }
   .sidebar-btn {
-    flex: 1 0 auto;
+    flex: 0 0 auto;
     width: auto;
-    min-width: 56px;
+    min-width: 60px;
+    max-width: 88px;
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    padding: 6px 8px;
+    padding: 5px 6px;
     border-radius: 9px;
-    font-size: 0.66rem;
+    font-size: 0.62rem;
     font-weight: 600;
+    line-height: 1.2;
     text-align: center;
     white-space: nowrap;
+    scroll-snap-align: center;
   }
   .sidebar-btn > span:last-child,
   .sidebar-btn .nav-label-full,
   .sidebar-btn .nav-label-short {
-    max-width: 76px;
+    max-width: 78px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -484,18 +508,24 @@ body {
     display: none;
   }
   /* A barra fixa cobre 56-64px; reserva espaço no fim do conteúdo. */
+  .shell-main {
+    padding: 16px 12px 12px;
+    min-height: calc(100vh - 56px);
+  }
+  .microfrontend-mount {
+    padding: 4px 2px 8px;
+    min-height: 0;
+  }
   .microfrontends,
   #adminView,
   .shell-main .docs-view {
-    padding-bottom: 76px;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
   }
   #sidebarToggle {
     display: none;
   }
-  .header-title {
-    font-size: 0.95rem;
-  }
 }
+
 
 /* ===== Login (mesmo visual do Keycloak) ===== */
 .login-root {
@@ -888,4 +918,110 @@ body {
 .sidebar-btn.active {
   background: var(--sefaz-blue);
   color: #fff;
+}
+
+@media (max-width: 700px) {
+  .login-root {
+    padding: 24px 12px;
+  }
+  .kc-login {
+    min-width: 0;
+  }
+  .kc-realm {
+    margin-bottom: 24px;
+    font-size: 20px;
+    letter-spacing: 2px;
+  }
+  .kc-card-head {
+    padding: 28px 20px 8px;
+  }
+  .kc-form {
+    padding: 8px 20px 0;
+  }
+  .kc-footer {
+    padding: 16px 20px 24px;
+  }
+  #kc-title {
+    font-size: 22px;
+  }
+  .admin-view {
+    padding: 8px 0 0;
+  }
+  .admin-card {
+    padding: 16px 14px;
+    border-radius: 12px;
+  }
+  .admin-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-field {
+    min-width: 0;
+  }
+  .admin-field input,
+  .admin-field select {
+    width: 100%;
+    min-width: 0;
+  }
+  .admin-actions {
+    flex-wrap: wrap;
+  }
+  .admin-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-table-wrap {
+    overflow-x: visible;
+  }
+  .admin-table {
+    min-width: 0;
+    font-size: 0.86rem;
+  }
+  .admin-table thead {
+    display: none;
+  }
+  .admin-table,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table td {
+    display: block;
+    width: 100%;
+  }
+  .admin-table tr {
+    margin-bottom: 10px;
+    padding: 8px 0 6px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: #fff;
+  }
+  .admin-table tr:last-child {
+    margin-bottom: 0;
+  }
+  .admin-table td {
+    padding: 4px 12px;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .admin-table td:empty {
+    display: none;
+  }
+  .admin-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+  .admin-table td.admin-col-actions {
+    text-align: left;
+    padding-top: 8px;
+  }
+  .admin-access {
+    max-width: none;
+  }
 }

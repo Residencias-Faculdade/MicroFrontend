@@ -2002,9 +2002,9 @@ body.docs-locked {
     margin-bottom: 44px;
   }
 
-  .doc-grid.cols-2,
-  .doc-grid.cols-3,
-  .doc-grid.cols-4 {
+  .docs-view .doc-grid.cols-2,
+  .docs-view .doc-grid.cols-3,
+  .docs-view .doc-grid.cols-4 {
     grid-template-columns: 1fr;
   }
 
@@ -3461,6 +3461,17 @@ body.docs-locked {
 }
 
 @media (max-width: 720px) {
+  .presentation-shell {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    height: auto;
+  }
+
+  .shell-layout:has(.presentation-shell) .sidebar {
+    display: none;
+  }
+
   .presentation-top {
     padding: 8px 12px;
   }
@@ -3476,14 +3487,15 @@ body.docs-locked {
 
 @media (max-width: 600px) {
   .presentation-top {
-    gap: 8px;
+    gap: 6px;
     padding: 8px 10px;
   }
 
   .presentation-controls {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 2px;
   }
 
   .presentation-icon-btn {
@@ -3492,7 +3504,7 @@ body.docs-locked {
   }
 
   .presentation-autoplay {
-    gap: 6px;
+    gap: 4px;
     padding-right: 0;
   }
 
@@ -4031,10 +4043,17 @@ html[data-docs-theme="dark"] .site-header.docs-active .avatar-btn:hover {
 
 @media (max-width: 360px) {
   .presentation-controls {
-    gap: 4px;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .presentation-controls::-webkit-scrollbar {
+    display: none;
   }
 
   .presentation-icon-btn {
+    flex: 0 0 auto;
     width: 30px;
     height: 30px;
   }
